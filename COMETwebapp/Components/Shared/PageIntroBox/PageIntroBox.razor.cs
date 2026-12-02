@@ -82,6 +82,12 @@ namespace COMETwebapp.Components.Shared.PageIntroBox
         public ISessionService SessionService { get; set; }
 
         /// <summary>
+        /// Gets or sets the injected <see cref="ILogger{PageIntroBox}" />
+        /// </summary>
+        [Inject]
+        public ILogger<PageIntroBox> Logger { get; set; }
+
+        /// <summary>
         /// Method invoked when the component receives parameters
         /// </summary>
         /// <returns>A <see cref="Task" /></returns>
@@ -150,7 +156,15 @@ namespace COMETwebapp.Components.Shared.PageIntroBox
                 clonedPerson.UserPreference.Add(userPreference);
             }
 
-            await this.SessionService.CreateOrUpdateThings(siteDirectory, [clonedPerson, userPreference]);
+            try
+            {
+                await this.SessionService.CreateOrUpdateThings(siteDirectory, [clonedPerson, userPreference]);
+            }
+            catch (Exception exception)
+            {
+                this.Logger.LogError(exception, "Failed to save the page introduction user preference");
+            }
+
             await this.InvokeAsync(this.StateHasChanged);
         }
 
