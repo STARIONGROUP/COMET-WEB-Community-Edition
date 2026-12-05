@@ -28,6 +28,7 @@ namespace COMETwebapp.ViewModels.Components.ParameterEditor
 
     using CDP4Dal;
 
+    using COMET.Web.Common.Extensions;
     using COMET.Web.Common.Services.SessionManagement;
     using COMET.Web.Common.Utilities.DisposableObject;
     using COMET.Web.Common.ViewModels.Components.ParameterEditors;
@@ -96,6 +97,17 @@ namespace COMETwebapp.ViewModels.Components.ParameterEditor
             {
                 this.PublishedValue = valueSetBase.Published.First();
                 this.IsPublishable = !valueSetBase.Published.First().SequenceEqual(valueSetBase.ActualValue.First());
+
+                if (this.ParameterType is EnumerationParameterType enumerationParameterType)
+                {
+                    var publishedShortNames = this.PublishedValue.Split(" | ").ToList();
+                    var publishedNames = enumerationParameterType.ValueDefinition.Where(x => publishedShortNames.Contains(x.ShortName)).Select(x => x.Name).ToList();
+
+                    if (publishedNames.Count > 0)
+                    {
+                        this.PublishedValue = publishedNames.AsCommaSeparated();
+                    }
+                }
 
                 if (this.Parameter.Scale != null)
                 {
