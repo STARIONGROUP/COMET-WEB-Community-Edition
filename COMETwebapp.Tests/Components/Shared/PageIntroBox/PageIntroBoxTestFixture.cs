@@ -39,6 +39,7 @@ namespace COMETwebapp.Tests.Components.Shared.PageIntroBox
     using DevExpress.Blazor;
 
     using Microsoft.Extensions.DependencyInjection;
+    using Microsoft.Extensions.Logging;
 
     using Moq;
 
@@ -50,6 +51,7 @@ namespace COMETwebapp.Tests.Components.Shared.PageIntroBox
         private BunitContext context;
         private Mock<IStringTableService> stringTableService;
         private Mock<ISessionService> sessionService;
+        private Mock<ILogger<PageIntroBox>> loggerMock;
 
         [SetUp]
         public void SetUp()
@@ -58,6 +60,7 @@ namespace COMETwebapp.Tests.Components.Shared.PageIntroBox
             this.context.ConfigureDevExpressBlazor();
             this.stringTableService = new Mock<IStringTableService>();
             this.sessionService = new Mock<ISessionService>();
+            this.loggerMock = new Mock<ILogger<PageIntroBox>>();
 
             var person = new Person();
             var siteDirectory = new SiteDirectory();
@@ -68,6 +71,7 @@ namespace COMETwebapp.Tests.Components.Shared.PageIntroBox
 
             this.context.Services.AddSingleton(this.stringTableService.Object);
             this.context.Services.AddSingleton(this.sessionService.Object);
+            this.context.Services.AddSingleton(this.loggerMock.Object);
         }
 
         [TearDown]
@@ -99,6 +103,33 @@ namespace COMETwebapp.Tests.Components.Shared.PageIntroBox
                     It.IsAny<SiteDirectory>(),
                     It.Is<IReadOnlyCollection<Thing>>(things => things.Count == 2 && things.OfType<UserPreference>().Any(up => up.ShortName == application.GetPageIntroUserPreferenceKey() && up.Value == "true"))), Times.Once);
 
+                Assert.That(pageIntroBox.Markup, Is.Empty);
+            }
+        }
+
+        [Test]
+        public async Task VerifyDismissAsyncWhenWriteFails()
+        {
+            var application = new Application
+            {
+                Name = "Test App",
+                Url = "test-url",
+                PageIntroSummary = "Summary"
+            };
+
+            this.sessionService.Setup(x => x.CreateOrUpdateThings(It.IsAny<SiteDirectory>(), It.IsAny<IReadOnlyCollection<Thing>>()))
+                .ThrowsAsync(new HttpRequestException("Error while copying content to a stream."));
+
+            var pageIntroBox = this.context.Render<PageIntroBox>(parameters => parameters
+                .Add(p => p.Application, application));
+
+            var dismissButton = pageIntroBox.FindComponents<DxButton>().FirstOrDefault(x => x.Instance.CssClass == "page-intro-box__dismiss");
+            Assert.That(dismissButton, Is.Not.Null);
+            Assert.That(async () => await pageIntroBox.InvokeAsync(() => dismissButton.Instance.Click.InvokeAsync()), Throws.Nothing);
+
+            using (Assert.EnterMultipleScope())
+            {
+                this.loggerMock.Verify(LogLevel.Error, x => !string.IsNullOrWhiteSpace(x.ToString()), Times.Once());
                 Assert.That(pageIntroBox.Markup, Is.Empty);
             }
         }
