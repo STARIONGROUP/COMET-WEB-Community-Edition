@@ -220,6 +220,7 @@ namespace COMETwebapp.Tests.Services.SubscriptionService
         public void VerifyThatNotificationCountDecreasesAfterValidation()
         {
             var notificationService = new NotificationService();
+            this.subscriptionService.Dispose();
             this.subscriptionService = new SubscriptionService(this.sessionService.Object, notificationService, this.messageBus);
 
             var thermalOwner = new DomainOfExpertise()
