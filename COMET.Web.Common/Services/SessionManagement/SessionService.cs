@@ -484,7 +484,16 @@ namespace COMET.Web.Common.Services.SessionManagement
 
             try
             {
-                await this.Session.Write(operationContainer, files);
+                // A file list, even an empty one, makes the DAL send multipart/form-data, which the SiteDirectory
+                // endpoint refuses: only pass it when there is a file to upload
+                if (files is { Count: > 0 })
+                {
+                    await this.Session.Write(operationContainer, files);
+                }
+                else
+                {
+                    await this.Session.Write(operationContainer);
+                }
                 this.logger.LogInformation("Transaction done in {swElapsedMilliseconds} [ms]", stopWatch.ElapsedMilliseconds);
                 return Result.Ok();
             }
