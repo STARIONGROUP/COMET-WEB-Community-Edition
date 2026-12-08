@@ -24,7 +24,7 @@ RUN dotnet build COMETwebapp -c Release -o /app/build --no-restore
 FROM build AS publish
 RUN dotnet publish COMETwebapp -c Release -o /app/publish --no-restore
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.10-alpine3.24 AS final
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.15-alpine3.24 AS final
 WORKDIR /app
 COPY --from=publish /app/publish .
 
