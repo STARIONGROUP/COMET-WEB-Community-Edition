@@ -23,6 +23,8 @@
 
 namespace COMET.Web.Common.Tests.Services.SessionManagement
 {
+    using System.Security.Claims;
+
     using CDP4Common.SiteDirectoryData;
 
     using COMET.Web.Common.Services.SessionManagement;
@@ -63,6 +65,29 @@ namespace COMET.Web.Common.Tests.Services.SessionManagement
             Assert.That(authenticationState, Is.Not.Null);
 
             Assert.That(authenticationState.User.Identity?.Name, Is.EqualTo("John Doe"));
+            Assert.That(authenticationState.User.IsInRole("personRole"), Is.True);
+        }
+
+        [Test]
+        public async Task Verify_that_GetAuthenticationStateAsync_handles_a_person_without_role()
+        {
+            var personWithoutRole = new Person
+            {
+                GivenName = "Jane",
+                Surname = "Doe"
+            };
+
+            this.sessionService.Setup(x => x.Session.ActivePerson).Returns(personWithoutRole);
+            this.sessionService.Setup(x => x.IsSessionOpen).Returns(true);
+
+            var authenticationState = await this.cometWebAuthStateProvider.GetAuthenticationStateAsync();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(authenticationState.User.Identity?.IsAuthenticated, Is.True);
+                Assert.That(authenticationState.User.Identity?.Name, Is.EqualTo("Jane Doe"));
+                Assert.That(authenticationState.User.FindAll(ClaimTypes.Role), Is.Empty);
+            });
         }
     }
 }
