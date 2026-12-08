@@ -24,10 +24,13 @@
 namespace COMET.Web.Common.Tests.Services.SessionManagement
 {
     using System;
+    using System.Collections.Concurrent;
     using System.IO.Compression;
 
+    using CDP4Common.CommonData;
     using CDP4Common.EngineeringModelData;
     using CDP4Common.SiteDirectoryData;
+    using CDP4Common.Types;
 
     using CDP4Dal;
     using CDP4Dal.DAL;
@@ -38,6 +41,8 @@ namespace COMET.Web.Common.Tests.Services.SessionManagement
     using COMET.Web.Common.Services.SessionManagement;
 
     using DynamicData;
+
+    using FluentResults;
 
     using Microsoft.Extensions.Logging;
 
@@ -134,7 +139,53 @@ namespace COMET.Web.Common.Tests.Services.SessionManagement
                 Assert.That(readOnlyResult.IsFailed, Is.True);
                 readOnlySession.Verify(x => x.Write(It.IsAny<OperationContainer>(), It.IsAny<IEnumerable<string>>()), Times.Never);
                 Assert.That(writeableResult.IsSuccess, Is.True);
-                writeableSession.Verify(x => x.Write(It.IsAny<OperationContainer>(), It.IsAny<IEnumerable<string>>()), Times.Once);
+                writeableSession.Verify(x => x.Write(It.IsAny<OperationContainer>()), Times.Once);
+            });
+        }
+
+        [Test]
+        public async Task VerifyWriteWithoutFilesPassesNoFileList()
+        {
+            // Any file list, even an empty one, makes the DAL post multipart/form-data, which the SiteDirectory endpoint
+            // refuses with 400 "The POST message could not be deserialized" (#991)
+            var session = CreateSessionMock(false);
+            InjectSession(this.sessionService, session.Object);
+
+            var results = new[]
+            {
+                await this.WriteNewDomain((container, domain) => this.sessionService.CreateOrUpdateThings(container, [domain])),
+                await this.WriteNewDomain((container, domain) => this.sessionService.CreateOrUpdateThings(container, [domain], [])),
+                await this.WriteNewDomain((container, domain) => this.sessionService.CreateOrUpdateThings(container, [domain], null)),
+                await this.WriteNewDomain((container, domain) => this.sessionService.CreateOrUpdateThingsWithNotification(container, [domain])),
+                await this.sessionService.WriteTransaction(new OperationContainer($"/SiteDirectory/{Guid.NewGuid()}")),
+                await this.sessionService.WriteTransaction(new OperationContainer($"/SiteDirectory/{Guid.NewGuid()}"), [])
+            };
+
+            Assert.Multiple(() =>
+            {
+                foreach (var result in results)
+                {
+                    Assert.That(result.IsSuccess, Is.True);
+                }
+
+                session.Verify(x => x.Write(It.IsAny<OperationContainer>()), Times.Exactly(results.Length));
+                session.Verify(x => x.Write(It.IsAny<OperationContainer>(), It.IsAny<IEnumerable<string>>()), Times.Never);
+            });
+        }
+
+        [Test]
+        public async Task VerifyWriteWithFilesPassesTheFiles()
+        {
+            var session = CreateSessionMock(false);
+            InjectSession(this.sessionService, session.Object);
+
+            var result = await this.WriteNewDomain((container, domain) => this.sessionService.CreateOrUpdateThings(container, [domain], ["file A"]));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(result.IsSuccess, Is.True);
+                session.Verify(x => x.Write(It.IsAny<OperationContainer>(), It.Is<IEnumerable<string>>(files => files.SequenceEqual(new[] { "file A" }))), Times.Once);
+                session.Verify(x => x.Write(It.IsAny<OperationContainer>()), Times.Never);
             });
         }
 
@@ -316,6 +367,24 @@ namespace COMET.Web.Common.Tests.Services.SessionManagement
         }
 
         /// <summary>
+        /// Writes a new <see cref="DomainOfExpertise" /> contained by a clone of a cached <see cref="SiteDirectory" />, the
+        /// shape a transaction needs
+        /// </summary>
+        /// <param name="write">The write to perform, given the clone and the new domain</param>
+        /// <returns>A <see cref="Task{T}" /> with the <see cref="Result" /> of the write</returns>
+        private Task<Result> WriteNewDomain(Func<SiteDirectory, DomainOfExpertise, Task<Result>> write)
+        {
+            var cache = new ConcurrentDictionary<CacheKey, Lazy<Thing>>();
+            var siteDirectory = new SiteDirectory(Guid.NewGuid(), cache, this.uri);
+            cache.TryAdd(new CacheKey(siteDirectory.Iid, null), new Lazy<Thing>(() => siteDirectory));
+
+            var clone = siteDirectory.Clone(false);
+            var domain = new DomainOfExpertise();
+            clone.Domain.Add(domain);
+            return write(clone, domain);
+        }
+
+        /// <summary>
         /// Creates a <see cref="Mock{T}" /> of <see cref="ISession" /> that reports an open session backed by a
         /// <see cref="IDal" /> with the provided read-only state
         /// </summary>
@@ -330,6 +399,7 @@ namespace COMET.Web.Common.Tests.Services.SessionManagement
             session.Setup(x => x.Dal).Returns(dal.Object);
             session.Setup(x => x.RetrieveSiteDirectory()).Returns(new SiteDirectory());
             session.Setup(x => x.Write(It.IsAny<OperationContainer>(), It.IsAny<IEnumerable<string>>())).Returns(Task.CompletedTask);
+            session.Setup(x => x.Write(It.IsAny<OperationContainer>())).Returns(Task.CompletedTask);
             return session;
         }
 
