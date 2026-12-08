@@ -45,23 +45,27 @@ The packages are available on Nuget at:
   - [CDP4.WEB.Common](https://www.nuget.org/packages/CDP4.WEB.Common): ![NuGet Version](https://img.shields.io/nuget/v/CDP4.WEB.Common)
   - [CDP4.WEB.Common.Test](https://www.nuget.org/packages/CDP4.WEB.Common.Test): ![NuGet Version](https://img.shields.io/nuget/v/CDP4.WEB.Common.Test)
 
-## Web Application Build and Deploy using Docker - Manual
+## Web Application Build and Deploy using Podman - Manual
 
-The CDP4-COMET-WEB SPA is built using docker and the result is a Docker container ready to be deployed (or pushed to Docker Hub). The Docker file is located in the COMETwebapp project folder.
+The CDP4-COMET-WEB SPA is built as an OCI container image, ready to be deployed or pushed to Docker Hub. The examples below use [Podman](https://podman.io); the Docker CLI accepts the same commands (replace `podman` with `docker`). The Dockerfile is located in the COMETwebapp project folder.
 
-> The Docker command needs to be executed from the commandline in the **solution** folder. Please note that the docker file is a multi-stage docker file. In the first stage the application is built using the private DevExpress nuget feed. In order to access this nuget feed, it is required to EXPORT the API-KEY to an environment variable.
+> The commands need to be executed from the commandline in the **solution** folder. The Dockerfile is a multi-stage file: in the first stage the application is built using the private DevExpress NuGet feed and the STARIONGROUP GitHub Packages feed. To access these feeds, export the DevExpress API key and a GitHub token with `read:packages` scope to environment variables; they are passed to the build as secrets and do not end up in the image.
 
 ```
 $ ./solutionfolder# export DEVEXPRESS_NUGET_KEY=<YOUR-API-KEY>
-$ ./solutionfolder# DOCKER_BUILDKIT=1 docker build --secret id=DEVEXPRESS_NUGET_KEY,env=DEVEXPRESS_NUGET_KEY -f COMETwebapp/Dockerfile -t stariongroup/comet-web-community-edition:latest -t stariongroup/comet-web-community-edition:<specific-version> .
-$ ./solutionfolder# docker run -p 8080:8080 --name comet-web stariongroup/comet-web-community-edition:latest
+$ ./solutionfolder# export PACKAGE_TOKEN=<YOUR-GITHUB-TOKEN>
+$ ./solutionfolder# podman build --secret id=DEVEXPRESS_NUGET_KEY,env=DEVEXPRESS_NUGET_KEY --secret id=PACKAGE_TOKEN,env=PACKAGE_TOKEN -f COMETwebapp/Dockerfile -t docker.io/stariongroup/comet-web-community-edition:latest -t docker.io/stariongroup/comet-web-community-edition:<specific-version> .
+$ ./solutionfolder# podman run -p 8080:8080 --name comet-web docker.io/stariongroup/comet-web-community-edition:latest
 ```
+
+> Podman stores an image tagged without a registry under `localhost/`, so tag it with the full `docker.io/` name in order to push it to Docker Hub.
 
 Push to docker hub
 
 ```
-$ ./solutionfolder# docker push stariongroup/comet-web-community-edition:latest
-$ ./solutionfolder# docker push stariongroup/comet-web-community-edition:<specific-version>
+$ ./solutionfolder# podman login docker.io
+$ ./solutionfolder# podman push docker.io/stariongroup/comet-web-community-edition:latest
+$ ./solutionfolder# podman push docker.io/stariongroup/comet-web-community-edition:<specific-version>
 ```
 
 > The CDP4-COMET-WEB SPA is automaticaly deployed to https://comet-web.cdp4.org using a [Github action](https://github.com/STARIONGROUP/COMET-WEB-Community-Edition/actions/workflows/publish-docker-container.yml)
