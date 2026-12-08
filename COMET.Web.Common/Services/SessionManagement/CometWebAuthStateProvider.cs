@@ -71,7 +71,8 @@ namespace COMET.Web.Common.Services.SessionManagement
                 var person = this.sessionService.Session.ActivePerson;
                 identity = CreateClaimsIdentity(person);
 
-                if (!string.IsNullOrEmpty(person.Role.ShortName))
+                // Person.role is optional (0..1): a person without a role gets no role claim
+                if (!string.IsNullOrEmpty(person.Role?.ShortName))
                 {
                     identity.AddClaim(new Claim(ClaimTypes.Role, person.Role.ShortName));
                 }
