@@ -54,7 +54,9 @@ the unit-test CI filter (`FullyQualifiedName!~IntegrationTests`) excludes them. 
 
 ```bash
 # 1. Start the COMET Web Services stack (pre-seeded test database, server on :5000)
-docker compose -f .github/e2e/docker-compose.e2e.yml up -d
+#    `podman compose` hands off to an installed compose provider (docker-compose or podman-compose);
+#    `docker compose` works the same way.
+podman compose -f .github/e2e/docker-compose.e2e.yml up -d
 
 # 2. Build the test project, then install the Playwright browsers (once)
 dotnet build COMETwebapp.Tests/COMETwebapp.Tests.csproj
