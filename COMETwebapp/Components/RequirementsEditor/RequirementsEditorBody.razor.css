@@ -412,8 +412,12 @@
     text-align: end;
 }
 
+/* the width is set with width, not flex-basis: the row's value block sizes itself to its content's max-content,
+   which takes an item's width but not its flex-basis, so a flex-basis wider than the pills left the block too
+   narrow and wrapped this cell below the values (#984) */
 .req-document ::deep .req-pills-cell {
-    flex: 0 0 130px;
+    flex: 0 0 auto;
+    width: 130px;
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
