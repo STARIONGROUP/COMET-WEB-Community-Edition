@@ -20,7 +20,7 @@
       <IncludeSymbols>true</IncludeSymbols>
       <SymbolPackageFormat>snupkg</SymbolPackageFormat>
       <PackageReleaseNotes>
-        [Update] dependencies: bunit 2.15.2, AngleSharp 1.10.3, Moq 4.21.0
+        [Update] dependencies: bunit 2.15.2, AngleSharp 1.11.1, Moq 4.21.0
         [Fix] DevExpress JS interop mocks in DevExpressBlazorTestHelper return a result
       </PackageReleaseNotes>
   </PropertyGroup>

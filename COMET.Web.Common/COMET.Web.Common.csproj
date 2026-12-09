@@ -30,7 +30,7 @@
       [Add] annotations on requirements; fixes #958
       [Add] adding and editing books, sections, pages and notes; fixes #938
       [Update] button sizes aligned with the search bar; fixes #936
-      [Update] dependencies: CDP4-COMET SDK 30.2.0, Microsoft.* 10.0.15 (Microsoft.AspNetCore.WebUtilities fixes GHSA-x33c-w48q-qrgc)
+      [Update] dependencies: CDP4-COMET SDK 30.3.0, Microsoft.* 10.0.16 (Microsoft.AspNetCore.WebUtilities 10.0.15 and later fix GHSA-x33c-w48q-qrgc)
     </PackageReleaseNotes>
   </PropertyGroup>
   <ItemGroup>
