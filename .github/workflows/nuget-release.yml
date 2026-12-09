@@ -1,0 +1,165 @@
+name: Nuget-Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'SemVer of CDP4.WEB.Common and CDP4.WEB.Common.Test (e.g., 9.1.0 or 9.1.0-beta.1); must match <Version> in both csproj files'
+        required: true
+        type: string
+
+permissions:
+  contents: write # push the common-x.y.z tag and create the draft GitHub release
+  id-token: write # GitHub OIDC token for NuGet trusted publishing (NuGet/login)
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      PACKABLE_PROJECTS: COMET.Web.Common/COMET.Web.Common.csproj COMET.Web.Common.Test/COMET.Web.Common.Test.csproj
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ env.DEFAULT_BRANCH }}
+
+      - name: Validate version (SemVer)
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+        run: |
+          set -euo pipefail
+          VERSION="$INPUT_VERSION"
+          if [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z\.-]+)?$ ]]; then
+            echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+            echo "TAG=common-$VERSION" >> "$GITHUB_ENV"
+            if [[ "$VERSION" == *-* ]]; then
+              echo "PRERELEASE=true" >> "$GITHUB_ENV"
+            else
+              echo "PRERELEASE=false" >> "$GITHUB_ENV"
+            fi
+          else
+            echo "Provided version '$VERSION' is not SemVer." >&2
+            exit 1
+          fi
+
+      - name: Install xmlstarlet (for parsing csproj)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xmlstarlet
+
+      # The version is bumped in the csproj files through a reviewed pull request; the workflow only checks
+      # that the input matches, so a typo cannot publish a version that is not in the code.
+      - name: Check the version matches the csproj files and is not released yet
+        run: |
+          set -euo pipefail
+          for csproj in $PACKABLE_PROJECTS; do
+            csproj_version="$(xmlstarlet sel -t -v '(//Project/PropertyGroup/Version)[1]' "$csproj")"
+            if [ "$csproj_version" != "$VERSION" ]; then
+              echo "$csproj has <Version>$csproj_version</Version>, not $VERSION. Bump it in a pull request first." >&2
+              exit 1
+            fi
+          done
+          if git rev-parse -q --verify "refs/tags/${TAG}" > /dev/null; then
+            echo "Tag ${TAG} already exists." >&2
+            exit 1
+          fi
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: add Github nuget feed
+        env:
+          PACKAGE_TOKEN: ${{ secrets.PACKAGE_TOKEN }}
+        run: dotnet nuget add source https://nuget.pkg.github.com/STARIONGROUP/index.json -n StarionGithubFeed -u STARIONGROUP -p $PACKAGE_TOKEN --store-password-in-clear-text
+
+      - name: add DevExpress nuget feed
+        env:
+          DEVEXPRESS_NUGET_KEY: ${{ secrets.DEVEXPRESS_NUGET_KEY }}
+        run: dotnet nuget add source https://nuget.devexpress.com/api -n DXFeed -u DevExpress -p $DEVEXPRESS_NUGET_KEY --store-password-in-clear-text
+
+      - name: Restore dependencies
+        run: dotnet restore COMETwebapp.sln
+
+      - name: Build
+        run: dotnet build COMETwebapp.sln -c Release --no-restore /p:ContinuousIntegrationBuild=true
+
+      - name: Test
+        run: dotnet test COMETwebapp.sln -c Release --no-build --filter "FullyQualifiedName!~IntegrationTests"
+
+      - name: Build RELEASE_NOTES.md from PackageReleaseNotes
+        run: |
+          set -euo pipefail
+          echo "The following items have been fixed in this release:" > RELEASE_NOTES.md
+          echo "" >> RELEASE_NOTES.md
+
+          for csproj in $PACKABLE_PROJECTS; do
+            pkg_id="$(xmlstarlet sel -t -v '(//Project/PropertyGroup/PackageId)[1]' "$csproj")"
+
+            # Multiline PackageReleaseNotes
+            notes="$(xmlstarlet sel -t -v '(//Project/PropertyGroup/PackageReleaseNotes)[1]' "$csproj" 2>/dev/null || true)"
+            notes="$(printf "%s" "$notes" | sed -e 's/\r$//')"
+
+            if [ -n "$(printf "%s" "$notes" | tr -d '[:space:]')" ]; then
+              printf "**%s [%s]**\n" "$pkg_id" "$VERSION" >> RELEASE_NOTES.md
+              while IFS= read -r line; do
+                trimmed="$(printf "%s" "$line" | sed 's/^[[:space:]]*//;s/[[:space:]]*$//')"
+                if [ -n "$trimmed" ]; then
+                  cleaned="$(printf "%s" "$trimmed" | sed 's/^- \{0,1\}//')"
+                  printf "  - %s\n" "$cleaned" >> RELEASE_NOTES.md
+                fi
+              done <<< "$notes"
+              echo "" >> RELEASE_NOTES.md
+            fi
+          done
+
+          echo "----- RELEASE_NOTES.md -----"
+          cat RELEASE_NOTES.md
+
+      - name: Pack
+        run: |
+          set -euo pipefail
+          for csproj in $PACKABLE_PROJECTS; do
+            dotnet pack "$csproj" -c Release --no-build -o ReleaseBuilds /p:ContinuousIntegrationBuild=true
+          done
+          ls -l ReleaseBuilds
+
+      # Trusted publishing: exchange the GitHub OIDC token for a short-lived (1 hour) nuget.org API key.
+      # Requires a Trusted Publishing policy on nuget.org for STARIONGROUP/COMET-WEB-Community-Edition, workflow
+      # file nuget-release.yml, and the NUGET_USER secret holding the nuget.org profile name (not the email).
+      - name: NuGet login (OIDC -> temporary API key)
+        id: nuget-login
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
+      # dotnet nuget push also pushes the .snupkg symbol package next to each .nupkg
+      - name: Push to NuGet
+        env:
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push "ReleaseBuilds/*.nupkg" -k "$NUGET_API_KEY" -s https://api.nuget.org/v3/index.json --skip-duplicate
+
+      # common-* tags do not match the web-* pattern of publish-docker-container.yml, so no container is published
+      - name: Create annotated tag at this commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git tag -a "${TAG}" -m "Release CDP4.WEB.Common and CDP4.WEB.Common.Test ${VERSION}"
+          git push origin "refs/tags/${TAG}"
+
+      - name: Create draft GitHub release
+        uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
+        with:
+          draft: true
+          prerelease: ${{ env.PRERELEASE }}
+          name: "CDP4.WEB.Common ${{ env.VERSION }}"
+          tag_name: ${{ env.TAG }}
+          body_path: RELEASE_NOTES.md
+          files: |
+            ReleaseBuilds/*.nupkg
+            ReleaseBuilds/*.snupkg
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

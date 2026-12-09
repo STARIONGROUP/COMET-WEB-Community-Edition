@@ -38,7 +38,9 @@ PRs are gated by five workflows in `.github/workflows/`: `CodeQuality.yml` (Sona
 
 ## Release Process
 
-NuGet releases are **manual**, not automated: run `release.bat` at the repo root (Release build → `dotnet pack` → push to nuget.org with an API key). CI does not publish packages.
+Both releases run in CI; see "Releasing" in `README.md`.
+- **NuGet** (`CDP4.WEB.Common`, `CDP4.WEB.Common.Test`): the manually triggered `nuget-release.yml` workflow, given a version that must equal `<Version>` in both csproj files. It pushes with nuget.org trusted publishing (OIDC, `NUGET_USER` secret), tags `common-x.y.z` and creates a draft GitHub release from `PackageReleaseNotes`.
+- **Web application container**: pushing a `web-x.y.z` tag runs `publish-docker-container.yml`. Never push a `web-*` tag for a NuGet release; it publishes and deploys the container.
 
 ## Solution Structure
 
