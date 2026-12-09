@@ -5,7 +5,7 @@
       <LangVersion>Latest</LangVersion>
       <ImplicitUsings>enable</ImplicitUsings>
       <Title>CDP4 WEB Common Test</Title>
-      <Version>9.0.0</Version>
+      <Version>10.0.0</Version>
       <Description>A Common Library that includes DevExpress Blazor and Tasks test helpers</Description>
       <Company>Starion Group S.A.</Company>
       <Copyright>Copyright 2023-2026 Starion Group S.A.</Copyright>
@@ -20,6 +20,8 @@
       <IncludeSymbols>true</IncludeSymbols>
       <SymbolPackageFormat>snupkg</SymbolPackageFormat>
       <PackageReleaseNotes>
+        [Update] dependencies: bunit 2.15.2, AngleSharp 1.10.3, Moq 4.21.0
+        [Fix] DevExpress JS interop mocks in DevExpressBlazorTestHelper return a result
       </PackageReleaseNotes>
   </PropertyGroup>
 
