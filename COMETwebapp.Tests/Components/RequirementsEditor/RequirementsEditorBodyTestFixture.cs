@@ -322,13 +322,31 @@ namespace COMETwebapp.Tests.Components.RequirementsEditor
         }
 
         [Test]
+        public void VerifyTheFilterTagBoxesHaveNoFixedId()
+        {
+            this.renderedComponent.WaitForAssertion(() => Assert.That(this.viewModel.IsLoading, Is.False));
+
+            // DevExpress places a tag box's drop-down under the element its id selects: a fixed id would select the other
+            // panel's box when the page is open in both panels of the split view (#983)
+            var filters = this.renderedComponent.FindAll("[data-testid^=requirement-][data-testid$=-filter]");
+
+            using (Assert.EnterMultipleScope())
+            {
+                Assert.That(filters.Select(x => x.GetAttribute("data-testid")),
+                    Is.EquivalentTo(new[] { "requirement-owner-filter", "requirement-category-filter", "requirement-annotation-filter" }));
+
+                Assert.That(filters.Select(x => x.Id), Has.None.StartsWith("requirement-"), "the ids are left to DevExpress, which makes them unique");
+            }
+        }
+
+        [Test]
         public void VerifyAnnotationFilterAndPanelRender()
         {
             this.renderedComponent.WaitForAssertion(() => Assert.That(this.viewModel.IsLoading, Is.False));
 
             using (Assert.EnterMultipleScope())
             {
-                Assert.That(this.renderedComponent.FindAll("#requirement-annotation-filter"), Has.Count.EqualTo(1), "the toolbar offers the annotation filter");
+                Assert.That(this.renderedComponent.FindAll("[data-testid=requirement-annotation-filter]"), Has.Count.EqualTo(1), "the toolbar offers the annotation filter");
                 Assert.That(this.renderedComponent.Find(".req-editor-layout").ClassList, Does.Not.Contain("annotations-open"));
                 Assert.That(this.renderedComponent.FindAll("#annotations-panel"), Is.Empty);
             }
