@@ -77,9 +77,11 @@ Copyright (c) 2023-2026 Starion Group S.A.
                     <SearchBar @bind-Text="@this.ViewModel.SearchText" Placeholder="Search in definitions..."/>
                 </div>
 
+                @* The filter tag boxes take no Id: DevExpress places a drop-down under the element its Id selects, and with
+                   this page open in both panels of the split view a fixed Id selects the other panel's box (#983) *@
                 <div class="filter-bar-item">
                     <FilterTagBox TItem="DomainOfExpertise"
-                                  Id="requirement-owner-filter"
+                                  data-testid="requirement-owner-filter"
                                   Data="@this.ViewModel.AvailableOwners"
                                   Values="@this.ViewModel.SelectedOwners"
                                   ValuesChanged="@((IEnumerable<DomainOfExpertise> values) => this.ViewModel.SelectedOwners = values.ToList())"
@@ -89,7 +91,7 @@ Copyright (c) 2023-2026 Starion Group S.A.
 
                 <div class="filter-bar-item">
                     <FilterTagBox TItem="Category"
-                                  Id="requirement-category-filter"
+                                  data-testid="requirement-category-filter"
                                   Data="@this.ViewModel.AvailableCategories"
                                   Values="@this.ViewModel.SelectedCategories"
                                   ValuesChanged="@((IEnumerable<Category> values) => this.ViewModel.SelectedCategories = values.ToList())"
@@ -99,7 +101,7 @@ Copyright (c) 2023-2026 Starion Group S.A.
 
                 <div class="filter-bar-item" title="Show only the requirements carrying open annotations or annotations of a given kind">
                     <FilterTagBox TItem="AnnotationFilterOption"
-                                  Id="requirement-annotation-filter"
+                                  data-testid="requirement-annotation-filter"
                                   Data="@this.ViewModel.AnnotationsViewModel.FilterOptions"
                                   Values="@this.ViewModel.SelectedAnnotationFilters"
                                   ValuesChanged="@((IEnumerable<AnnotationFilterOption> values) => this.ViewModel.SelectedAnnotationFilters = values.ToList())"

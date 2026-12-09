@@ -64,12 +64,12 @@ namespace COMETwebapp.Tests.IntegrationTests.PageModels
         /// <summary>
         /// Gets the owner filter tag box.
         /// </summary>
-        public ILocator OwnerFilter => this.Page.Locator("#requirement-owner-filter");
+        public ILocator OwnerFilter => this.Page.Locator("[data-testid=requirement-owner-filter]");
 
         /// <summary>
         /// Gets the category filter tag box.
         /// </summary>
-        public ILocator CategoryFilter => this.Page.Locator("#requirement-category-filter");
+        public ILocator CategoryFilter => this.Page.Locator("[data-testid=requirement-category-filter]");
 
         /// <summary>
         /// Gets the specification rows in the table of contents.
@@ -109,7 +109,7 @@ namespace COMETwebapp.Tests.IntegrationTests.PageModels
         /// <summary>
         /// Gets the toolbar filter narrowing the document to requirements carrying (open) annotations.
         /// </summary>
-        public ILocator AnnotationFilter => this.Page.Locator("#requirement-annotation-filter");
+        public ILocator AnnotationFilter => this.Page.Locator("[data-testid=requirement-annotation-filter]");
 
         /// <summary>
         /// Gets the per-requirement annotation controls of the document: the kind badges of an annotated requirement,
