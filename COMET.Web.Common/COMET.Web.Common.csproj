@@ -3,7 +3,7 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <LangVersion>Latest</LangVersion>
-    <Version>9.0.0</Version>
+    <Version>10.0.0</Version>
     <Title>CDP4 WEB Common</Title>
     <Description>A Common Library for any Blazor based application related to ECSS-E-TM-10-25</Description>
     <Company>Starion Group S.A.</Company>
@@ -21,16 +21,16 @@
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <PackageReleaseNotes>
-      [Update] Dependendencies
-      [Update] Reusable Components
-      [Add] support to open multiple iterations per engineeringmodel; fixes #729
-      [Update] to use one consolidated icon system; fixes #845
-      [Harmonize] filter settings and button coloring; fixes #812 and #887
-      [Fix] login validation; fixes #894
-      [Make] active domain visible; fixes #893
-      [Add] a dismissible page introduction box explaining what the user can do on each application; fixes #915
-      [Fix] refreshing browser page keeps app loaded; fixes #896
-      [Fix] Setting server with external authentication provider in appsettings throws exception; fixes #924
+      [Breaking] IAuthenticationService.ExchangeOpenIdConnectCodeAsync returns Task&lt;Result&gt;; AuthenticationService takes an IArchiveFileService; SessionService is sealed; IAuthenticationService, ISessionService and IParameterTypeEditorSelectorViewModel have new members
+      [Add] opening an Annex C3 archive read-only (ArchiveLogin, ArchiveFileService, FileDropZone, ConnectionKind) and disable save and add buttons; fixes #942
+      [Fix] refreshing an Annex C3 archive session may crash the app; fixes #962
+      [Fix] opening an Annex C3 archive crashes when the active person has no role; fixes #990
+      [Fix] writes without files are no longer sent as multipart; fixes #991
+      [Fix] parameter type editors re-render safely and subscribe once per view model; fixes #971
+      [Add] annotations on requirements; fixes #958
+      [Add] adding and editing books, sections, pages and notes; fixes #938
+      [Update] button sizes aligned with the search bar; fixes #936
+      [Update] dependencies: CDP4-COMET SDK 30.2.0, Microsoft.* 10.0.15 (Microsoft.AspNetCore.WebUtilities fixes GHSA-x33c-w48q-qrgc)
     </PackageReleaseNotes>
   </PropertyGroup>
   <ItemGroup>
