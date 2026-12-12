@@ -419,6 +419,34 @@ namespace COMET.Web.Common.Tests.Extensions
             Assert.That(evolution.First(), Is.Not.Empty);
         }
 
+        [Test]
+        public void VerifyFirstChangeAfterSubscriptionIsQueried()
+        {
+            var revisionNumberProperty = typeof(Thing).GetProperty(nameof(Thing.RevisionNumber))!;
+
+            var originalValueSet = new ParameterValueSet { Published = new ValueArray<string>(["0.07"]) };
+            revisionNumberProperty.SetValue(originalValueSet, 5);
+
+            var subscribedValueSet = new ParameterValueSet { Published = new ValueArray<string>(["0.09"]) };
+            revisionNumberProperty.SetValue(subscribedValueSet, 20);
+            subscribedValueSet.Revisions.Add(5, originalValueSet);
+
+            var subscriptionValueSet = new ParameterSubscriptionValueSet { SubscribedValueSet = subscribedValueSet };
+            revisionNumberProperty.SetValue(subscriptionValueSet, 10);
+
+            var evolution = subscriptionValueSet.QueryParameterSubscriptionValueSetEvolution();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(evolution.Keys, Is.EqualTo(new[] { 5, 20 }));
+                Assert.That(evolution[5][0], Is.EqualTo("0.07"));
+                Assert.That(evolution[20][0], Is.EqualTo("0.09"));
+            });
+
+            revisionNumberProperty.SetValue(subscriptionValueSet, 20);
+            Assert.That(subscriptionValueSet.QueryParameterSubscriptionValueSetEvolution().Keys, Is.EqualTo(new[] { 20 }));
+        }
+
         /// <summary>
         /// Verifies the GetShortNameOrName extension method.
         /// </summary>
