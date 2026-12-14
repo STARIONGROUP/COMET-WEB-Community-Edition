@@ -111,11 +111,18 @@ namespace COMETwebapp.Tests.Components.VandV
 
             var stepRows = component.FindAll(".vandv-row-step");
 
+            this.scenario.Data.SetValue(this.scenario.FailedStep, VandVConstants.StepResult, VandVConstants.StepBlocked);
+            this.viewModel.SetModel(this.scenario.BuildModel());
+            component.Render();
+            var blockedStepRows = component.FindAll(".vandv-row-step");
+
             Assert.Multiple(() =>
             {
                 Assert.That(stepRows, Has.Count.EqualTo(2));
                 Assert.That(stepRows[0].TextContent, Does.Contain("1. Weigh the unit").And.Contain("activity"));
                 Assert.That(stepRows[1].QuerySelector(".vandv-pill").ClassList, Does.Contain("vandv-pill-failed"));
+                Assert.That(blockedStepRows, Has.Count.EqualTo(2));
+                Assert.That(blockedStepRows[1].QuerySelector(".vandv-pill").ClassList, Does.Contain("vandv-pill-failed"), "a blocked step cannot have passed");
             });
         }
 
@@ -172,6 +179,7 @@ namespace COMETwebapp.Tests.Components.VandV
         {
             var component = this.Render();
             var filters = component.FindComponents<FilterTagBox<string>>();
+            var tooltips = component.FindAll(".vandv-filter").Select(x => x.GetAttribute("title")).ToList();
 
             await component.InvokeAsync(() => filters[0].Instance.ValuesChanged.InvokeAsync(["CDR", "PDR"]));
             var boundStages = this.viewModel.SelectedStages.ToList();
@@ -189,6 +197,7 @@ namespace COMETwebapp.Tests.Components.VandV
             {
                 Assert.That(filters[0].Instance.Data, Is.EqualTo(this.viewModel.Model.StageGates));
                 Assert.That(filters[1].Instance.Data, Is.EqualTo(VandVRegisterFields.AllFields));
+                Assert.That(tooltips, Is.EqualTo(new[] { "Filter the V&V items on their stage gate", "Choose which parameters to show on the V&V items" }), "an entity in an HTML attribute is not decoded");
                 Assert.That(boundStages, Is.EqualTo(new[] { "CDR", "PDR" }));
                 Assert.That(labels, Is.EqualTo(new[] { "Status" }));
                 Assert.That(noMatch, Is.EqualTo("No requirements match."));
@@ -235,7 +244,7 @@ namespace COMETwebapp.Tests.Components.VandV
             await component.InvokeAsync(() => this.viewModel.ShowCategory = false);
             var withoutCategory = component.Find(requirementId).QuerySelectorAll(".starion-pill").Count;
 
-await component.InvokeAsync(() => this.viewModel.TreeUsesShortName = false);
+            await component.InvokeAsync(() => this.viewModel.TreeUsesShortName = false);
 
             Assert.Multiple(() =>
             {
@@ -254,6 +263,39 @@ await component.InvokeAsync(() => this.viewModel.TreeUsesShortName = false);
                 Assert.That(itemFlat, Does.Contain("22px"), "an item stays below its requirement");
                 Assert.That(withoutOwner, Does.Not.Contain("SYS"));
                 Assert.That(component.FindAll(".req-tree-label")[0].TextContent, Is.EqualTo(this.scenario.Specification.Name), "full names label the table of contents");
+            });
+        }
+
+        [Test]
+        public void VerifyViewPresets()
+        {
+            var component = this.Render();
+
+            // bunit never renders the body of the view menu's drop down, so its content is rendered on its own
+            IReadOnlyList<IElement> PresetButtons() => this.context.Render(component.FindComponent<ViewOptionsMenu>().Instance.ChildContent)
+                .FindAll("[aria-label='V&V view'] button");
+
+            static List<string> Highlighted(IEnumerable<IElement> buttons) => buttons
+                .Where(x => x.ClassList.Contains("req-view-toggle-on") && x.GetAttribute("aria-pressed") == "true")
+                .Select(x => x.TextContent.Trim())
+                .ToList();
+
+            var initial = Highlighted(PresetButtons());
+
+            PresetButtons().Single(x => x.TextContent.Trim() == "Planning").Click();
+            var planningFields = this.viewModel.SelectedFields.ToList();
+            var afterClick = Highlighted(PresetButtons());
+
+            this.viewModel.SelectedFields = [..VandVRegisterFields.GetPresetFields(VandVViewPreset.Planning), ..VandVRegisterFields.GetPresetFields(VandVViewPreset.Procedure)];
+            var custom = Highlighted(PresetButtons());
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(PresetButtons().Select(x => x.TextContent.Trim()), Is.EqualTo(new[] { "Register (VCD)", "Planning", "Procedure", "Execution", "Compliance" }));
+                Assert.That(initial, Is.EqualTo(new[] { "Register (VCD)" }), "every field is shown by default, which is the register view");
+                Assert.That(planningFields, Is.EqualTo(VandVRegisterFields.GetPresetFields(VandVViewPreset.Planning)));
+                Assert.That(afterClick, Is.EqualTo(new[] { "Planning" }));
+                Assert.That(custom, Is.Empty, "a combination no view matches highlights none");
             });
         }
 

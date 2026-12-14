@@ -36,6 +36,8 @@ namespace COMETwebapp.ViewModels.Components.RequirementsEditor
     using COMETwebapp.Utilities;
     using COMETwebapp.Utilities.VandV;
 
+    using System.Reactive.Linq;
+
     using Microsoft.Extensions.Logging;
 
     using ReactiveUI;
@@ -90,6 +92,8 @@ namespace COMETwebapp.ViewModels.Components.RequirementsEditor
             this.exportService = exportService;
             this.showHideDeprecatedThingsService = showHideDeprecatedThingsService;
             this.logger = logger;
+
+            this.Disposables.Add(this.WhenAnyValue(x => x.IsVisible).Where(x => x).Subscribe(_ => this.DropWhatIsNoLongerExportable()));
         }
 
         /// <summary>
@@ -142,10 +146,7 @@ namespace COMETwebapp.ViewModels.Components.RequirementsEditor
             try
             {
                 var configuration = this.ExportConfiguration;
-
-                // a value column or relationship category picked while V&V was included must not survive switching it off
-                configuration.SelectedParameterTypes = configuration.SelectedParameterTypes.Intersect(this.GetExportableParameterTypes()).ToList();
-                configuration.SelectedRelationshipCategories = configuration.SelectedRelationshipCategories.Intersect(this.GetExportableRelationshipCategories()).ToList();
+                this.DropWhatIsNoLongerExportable();
 
                 var specifications = configuration.SelectedSpecifications.Count == 0
                     ? this.AvailableSpecifications.ToList()
@@ -163,6 +164,29 @@ namespace COMETwebapp.ViewModels.Components.RequirementsEditor
             catch (Exception exception)
             {
                 this.logger.LogError(exception, "An error occurred while exporting the requirements");
+            }
+        }
+
+        /// <summary>
+        /// Drops a specification, value column, relationship category or language picked while it was still offered (for
+        /// example while V&amp;V was included), so the dialog shows and the export uses only what can be exported. Runs when
+        /// the dialog opens and again on export.
+        /// </summary>
+        private void DropWhatIsNoLongerExportable()
+        {
+            if (this.currentIteration == null)
+            {
+                return;
+            }
+
+            var configuration = this.ExportConfiguration;
+            configuration.SelectedSpecifications = configuration.SelectedSpecifications.Intersect(this.AvailableSpecifications).ToList();
+            configuration.SelectedParameterTypes = configuration.SelectedParameterTypes.Intersect(this.GetExportableParameterTypes()).ToList();
+            configuration.SelectedRelationshipCategories = configuration.SelectedRelationshipCategories.Intersect(this.GetExportableRelationshipCategories()).ToList();
+
+            if (configuration.DefinitionLanguageCode != null && !this.GetExportableDefinitionLanguages().Contains(configuration.DefinitionLanguageCode))
+            {
+                configuration.DefinitionLanguageCode = null;
             }
         }
 

@@ -172,8 +172,8 @@ namespace COMETwebapp.ViewModels.Components.RequirementsEditor
 
         /// <summary>
         /// Gets or sets the <see cref="RequirementsGroup" /> the document should scroll to on the next render, set by
-        /// <see cref="NavigateToGroup" /> when a table-of-contents entry is clicked and cleared by the component once the
-        /// scroll has happened.
+        /// <see cref="IRequirementsTreeViewModel.NavigateToGroup" /> when a table-of-contents entry is clicked and cleared by
+        /// the component once the scroll has happened.
         /// </summary>
         RequirementsGroup ScrollTargetGroup { get; set; }
 

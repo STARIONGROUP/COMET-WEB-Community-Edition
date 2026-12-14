@@ -1118,13 +1118,38 @@ namespace COMETwebapp.Tests.ViewModels.Components.RequirementsEditor
         public async Task VerifyNavigateToChangelogElementRevealsVandV()
         {
             await this.LoadVandVData();
+            var planGroup = new RequirementsGroup { Iid = Guid.NewGuid(), ShortName = "VVG", Name = "Plan group", Owner = this.systemDomain };
+            this.vandVSpecification.Group.Add(planGroup);
 
             this.viewModel.NavigateToChangelogElement(this.vandVReport.Iid, ClassKind.RequirementsSpecification);
+            var report = (this.viewModel.ShowVandV, this.viewModel.SelectedSpecification);
+
+            this.viewModel.ShowVandV = false;
+            this.viewModel.NavigateToChangelogElement(planGroup.Iid, ClassKind.RequirementsGroup);
 
             Assert.Multiple(() =>
             {
-                Assert.That(this.viewModel.ShowVandV, Is.True);
-                Assert.That(this.viewModel.SelectedSpecification, Is.EqualTo(this.vandVReport));
+                Assert.That(report.ShowVandV, Is.True);
+                Assert.That(report.SelectedSpecification, Is.EqualTo(this.vandVReport));
+                Assert.That(this.viewModel.ShowVandV, Is.True, "a group of the V&V plan reveals V&V too");
+                Assert.That(this.viewModel.SelectedSpecification, Is.EqualTo(this.vandVSpecification));
+            });
+        }
+
+        [Test]
+        public async Task VerifyNavigateToRequirementRevealsVandV()
+        {
+            await this.LoadVandVData();
+
+            this.viewModel.NavigateToRequirement(this.topRequirement);
+            var ordinary = this.viewModel.ShowVandV;
+
+            this.viewModel.NavigateToRequirement(this.vandVItem);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(ordinary, Is.False, "an ordinary requirement leaves V&V hidden");
+                Assert.That(this.viewModel.ShowVandV, Is.True, "a V&V item would not render otherwise");
             });
         }
 

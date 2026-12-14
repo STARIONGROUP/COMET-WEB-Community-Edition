@@ -326,6 +326,25 @@ namespace COMETwebapp.Tests.Components.RequirementsEditor
         }
 
         [Test]
+        public void VerifyVandVSectionTabClick()
+        {
+            this.renderedComponent.WaitForAssertion(() => Assert.That(this.viewModel.IsLoading, Is.False));
+            this.renderedComponent.InvokeAsync(() => this.viewModel.CameFromChangelog = true);
+
+            this.renderedComponent.FindAll(".section-tabs button").First(x => x.TextContent.Trim() == "V&V").Click();
+
+            this.renderedComponent.WaitForAssertion(() =>
+            {
+                Assert.Multiple(() =>
+                {
+                    Assert.That(this.viewModel.ActiveView, Is.EqualTo(RequirementsEditorView.VandV));
+                    Assert.That(this.viewModel.CameFromChangelog, Is.False, "leaving for the V&V tab forgets the way back to the changelog");
+                    Assert.That(this.renderedComponent.FindAll(".vandv-tab"), Has.Count.EqualTo(1));
+                });
+            });
+        }
+
+        [Test]
         public async Task VerifyChangelogFollowsShowVandV()
         {
             this.renderedComponent.WaitForAssertion(() => Assert.That(this.viewModel.IsLoading, Is.False));

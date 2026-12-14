@@ -170,6 +170,13 @@ namespace COMETwebapp.Tests.ViewModels.Components.VandV
             this.scenario.Data.SetValue(this.scenario.FailedStep, VandVConstants.StepResult, "Not_Run");
 
             Assert.That(VandVRegisterFields.GetProcedureSummary(model, this.scenario.PerformedItem), Is.EqualTo("1 of 2 step(s) recorded (from activity)"), "Not Run is not recorded");
+
+            var plan = (RequirementsSpecification)this.scenario.OpenItem.Container;
+            var ownStep = this.scenario.Data.AddRequirement(plan, "VNV_R1_2_S01", VandVConstants.VnVStepCategory);
+            this.scenario.Data.SetValue(ownStep, VandVConstants.StepResult, "Pass");
+            this.scenario.Data.Link(this.scenario.OpenItem, ownStep, VandVConstants.HasStepCategory);
+
+            Assert.That(VandVRegisterFields.GetProcedureSummary(this.scenario.BuildModel(), this.scenario.OpenItem), Is.EqualTo("1 of 1 step(s) recorded"), "an item's own steps are not from the activity");
         }
 
         [Test]

@@ -96,10 +96,10 @@ namespace COMETwebapp.Tests.Services.RequirementsEditor
             this.specification.Requirement.AddRange([this.ungroupedRequirement, this.groupedRequirement]);
         }
 
-        private RequirementsExportPayload BuildPayload(RequirementsExportConfiguration configuration)
+        private RequirementsExportPayload BuildPayload(RequirementsExportConfiguration configuration, IReadOnlyList<RequirementsSpecification> specifications = null)
         {
             return new RequirementsExportPayload(
-                [this.specification],
+                specifications ?? [this.specification],
                 configuration,
                 _ => [],
                 _ => string.Empty);
@@ -214,9 +214,10 @@ namespace COMETwebapp.Tests.Services.RequirementsEditor
             var vandV = new VandVTestData();
             var item = new Requirement { Iid = Guid.NewGuid(), ShortName = "VNV_R02_1", Name = "Verify R02", Owner = this.owner, Category = { vandV.Categories[VandVConstants.VnVItemCategory] } };
             this.specification.Requirement.Add(item);
-
-            var excluded = new RequirementsExcelExporter(this.BuildPayload(new RequirementsExportConfiguration()));
-            var included = new RequirementsExcelExporter(this.BuildPayload(new RequirementsExportConfiguration { IncludeVandV = true }));
+            var plan = new RequirementsSpecification { Iid = Guid.NewGuid(), ShortName = VandVConstants.VandVSpecificationShortName, Name = VandVConstants.VandVSpecificationName, Owner = this.owner };
+            plan.Requirement.Add(new Requirement { Iid = Guid.NewGuid(), ShortName = "VNV_PLANNED_1", Name = "Planned item", Owner = this.owner });
+            var excluded = new RequirementsExcelExporter(this.BuildPayload(new RequirementsExportConfiguration(), [this.specification, plan]));
+            var included = new RequirementsExcelExporter(this.BuildPayload(new RequirementsExportConfiguration { IncludeVandV = true }, [this.specification, plan]));
 
             using var excludedStream = excluded.Export();
             using var excludedWorkbook = new XLWorkbook(excludedStream);
@@ -228,6 +229,8 @@ namespace COMETwebapp.Tests.Services.RequirementsEditor
                 Assert.That(excludedWorkbook.Worksheet(1).CellsUsed().Any(cell => cell.GetString() == "VNV_R02_1"), Is.False, "a V&V item is excluded by default");
                 Assert.That(excludedWorkbook.Worksheet(1).CellsUsed().Any(cell => cell.GetString() == "R02"), Is.True);
                 Assert.That(includedWorkbook.Worksheet(1).CellsUsed().Any(cell => cell.GetString() == "VNV_R02_1"), Is.True);
+                Assert.That(excludedWorkbook.Worksheets.Count, Is.EqualTo(1), "the V&V plan gets no sheet of its own");
+                Assert.That(includedWorkbook.Worksheets.Count, Is.EqualTo(2));
             });
         }
 

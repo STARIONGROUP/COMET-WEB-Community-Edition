@@ -32,6 +32,14 @@ namespace COMETwebapp.Tests.Utilities.VandV
     [TestFixture]
     public class VandVQueriesTestFixture
     {
+        private static readonly Dictionary<string, VandVItemOutcome> OutcomeOfAnInheritedStatus = new()
+        {
+            [VandVConstants.StatusWaived] = VandVItemOutcome.Passed,
+            [VandVConstants.StatusDeviated] = VandVItemOutcome.Passed,
+            [VandVConstants.StatusInProgress] = VandVItemOutcome.Open,
+            [VandVConstants.StatusFailed] = VandVItemOutcome.Failed
+        };
+
         private VandVTestData data;
         private RequirementsSpecification specification;
         private RequirementsSpecification vandVSpecification;
@@ -434,6 +442,9 @@ namespace COMETwebapp.Tests.Utilities.VandV
             var open = this.data.AddRequirement(this.vandVSpecification, "OPEN", VandVConstants.VnVItemCategory);
             var passed = this.CreateItem("PASSED", (VandVConstants.Status, "Passed"));
             var notApplicable = this.CreateItem("NA", (VandVConstants.Status, "Not_Applicable"));
+            var waived = this.CreateItem("WAIVED", (VandVConstants.Status, "Waived"));
+            var deviated = this.CreateItem("DEVIATED", (VandVConstants.Status, "Deviated"));
+            var inProgress = this.CreateItem("BUSY", (VandVConstants.Status, "In_Progress"));
             var failed = this.CreateItem("FAILED", (VandVConstants.Status, "Failed"));
             var shortfall = this.CreateItem("SHORT", (VandVConstants.Status, "Passed"), (VandVConstants.Compliance, "Partially Compliant"));
             var closedCompliant = this.CreateItem("CLOSED_OK", (VandVConstants.Closed, "true"), (VandVConstants.Status, "Failed"), (VandVConstants.Compliance, "Compliant"));
@@ -450,6 +461,9 @@ namespace COMETwebapp.Tests.Utilities.VandV
                 Assert.That(VandVQueries.GetItemOutcome(model, open), Is.EqualTo(VandVItemOutcome.Open));
                 Assert.That(VandVQueries.GetItemOutcome(model, passed), Is.EqualTo(VandVItemOutcome.Passed));
                 Assert.That(VandVQueries.GetItemOutcome(model, notApplicable), Is.EqualTo(VandVItemOutcome.Passed));
+                Assert.That(VandVQueries.GetItemOutcome(model, waived), Is.EqualTo(VandVItemOutcome.Passed));
+                Assert.That(VandVQueries.GetItemOutcome(model, deviated), Is.EqualTo(VandVItemOutcome.Passed));
+                Assert.That(VandVQueries.GetItemOutcome(model, inProgress), Is.EqualTo(VandVItemOutcome.Open), "not concluded yet");
                 Assert.That(VandVQueries.GetItemOutcome(model, this.item), Is.EqualTo(VandVItemOutcome.Passed), "status inherited from the activity");
                 Assert.That(VandVQueries.GetItemOutcome(model, failed), Is.EqualTo(VandVItemOutcome.Failed));
                 Assert.That(VandVQueries.GetItemOutcome(model, shortfall), Is.EqualTo(VandVItemOutcome.Failed), "a passed test can still fall short");
@@ -458,6 +472,16 @@ namespace COMETwebapp.Tests.Utilities.VandV
                 Assert.That(VandVQueries.GetItemOutcome(model, conceded), Is.EqualTo(VandVItemOutcome.Passed));
                 Assert.That(VandVQueries.GetItemOutcome(model, pendingConcession), Is.EqualTo(VandVItemOutcome.Failed));
             });
+
+            var inherited = new Dictionary<string, VandVItemOutcome>();
+
+            foreach (var status in OutcomeOfAnInheritedStatus.Keys)
+            {
+                this.data.SetValue(this.activity, VandVConstants.Status, status);
+                inherited[status] = VandVQueries.GetItemOutcome(model, this.item);
+            }
+
+            Assert.That(inherited, Is.EqualTo(OutcomeOfAnInheritedStatus), "the status the item leaves to its activity counts the same as its own");
         }
 
         [Test]

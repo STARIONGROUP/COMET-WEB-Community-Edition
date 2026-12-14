@@ -300,6 +300,34 @@ namespace COMETwebapp.Tests.ViewModels.Components.VandV
         }
 
         [Test]
+        public async Task VerifySeedAsyncAfterSomeoneElseSetItUp()
+        {
+            this.viewModel.SetIteration(this.iteration);
+            this.viewModel.Open();
+            var neededSetup = this.viewModel.NeedsSetup;
+
+            // another user completes the library while this dialog is open; this session only sees it after its refresh
+            var complete = new VandVTestData();
+            this.session.Setup(x => x.Refresh()).Returns(Task.CompletedTask).Callback(() =>
+            {
+                this.modelLibrary.ParameterType.AddRange(complete.Library.ParameterType.ToList());
+                this.modelLibrary.DefinedCategory.AddRange(complete.Library.DefinedCategory.ToList());
+                this.modelLibrary.Rule.AddRange(VandVManifest.ParameterizedCategoryRules.Select(x => new ParameterizedCategoryRule { Iid = Guid.NewGuid(), ShortName = x.ShortName }));
+                this.modelLibrary.Rule.AddRange(VandVManifest.BinaryRelationshipRules.Select(x => new BinaryRelationshipRule { Iid = Guid.NewGuid(), ShortName = x.ShortName }));
+            });
+
+            var result = await this.viewModel.SeedAsync();
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(neededSetup, Is.True);
+                Assert.That(result.IsSuccess, Is.True);
+                Assert.That(this.viewModel.IsVisible, Is.False);
+                this.sessionService.Verify(x => x.CreateOrUpdateThingsWithNotification(It.IsAny<Thing>(), It.IsAny<IReadOnlyCollection<Thing>>(), It.IsAny<NotificationDescription>()), Times.Never, "what someone else created meanwhile is not created twice");
+            });
+        }
+
+        [Test]
         public async Task VerifySeedAsyncFailures()
         {
             this.viewModel.SetIteration(this.iteration);

@@ -38,7 +38,7 @@ Copyright (c) 2023-2026 Starion Group S.A.
             <SearchBar @bind-Text="this.ViewModel.SearchText" Placeholder="Search requirements and V&amp;V items..." />
         </div>
 
-        <div class="filter-bar-item vandv-filter" title="Filter the V&amp;V items on their stage gate">
+        <div class="filter-bar-item vandv-filter" title="Filter the V&V items on their stage gate">
             <FilterTagBox TItem="string"
                           Data="@this.ViewModel.Model.StageGates"
                           Values="@this.ViewModel.SelectedStages"
@@ -46,7 +46,7 @@ Copyright (c) 2023-2026 Starion Group S.A.
                           NullText="Filter by stage gate..." />
         </div>
 
-        <div class="filter-bar-item vandv-filter" title="Choose which parameters to show on the V&amp;V items">
+        <div class="filter-bar-item vandv-filter" title="Choose which parameters to show on the V&V items">
             <FilterTagBox TItem="string"
                           Data="@VandVRegisterFields.AllFields"
                           Values="@this.ViewModel.SelectedFields"
@@ -72,7 +72,7 @@ Copyright (c) 2023-2026 Starion Group S.A.
 
                 <div class="req-view-section">
                     <span class="req-toolbar-label">View</span>
-                    <div class="btn-group" role="group" aria-label="V&amp;V view">
+                    <div class="btn-group" role="group" aria-label="V&V view">
                         @foreach (var preset in Presets)
                         {
                             <DxButton RenderStyle="@(CometButtonStyle.Light.ToButtonRenderStyle())"

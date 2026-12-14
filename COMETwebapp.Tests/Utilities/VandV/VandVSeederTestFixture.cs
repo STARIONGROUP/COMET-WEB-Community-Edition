@@ -183,6 +183,25 @@ namespace COMETwebapp.Tests.Utilities.VandV
         }
 
         [Test]
+        public void VerifyBuildThingsToCreateLinksAnExistingSuperCategory()
+        {
+            var existing = new VandVTestData();
+            this.siteLibrary.DefinedCategory.AddRange(existing.Library.DefinedCategory.Where(x => x.ShortName != VandVConstants.VerificationItemCategory).ToList());
+            var itemCategoryInTheChain = this.siteLibrary.DefinedCategory.Single(x => x.ShortName == VandVConstants.VnVItemCategory);
+
+            var chain = VandVSeeder.GetChain(this.modelLibrary);
+            var clone = this.modelLibrary.Clone(false);
+            VandVSeeder.BuildThingsToCreate(clone, VandVManifest.Check(chain), ProjectGates, chain);
+            var verificationItem = clone.DefinedCategory.Single(x => x.ShortName == VandVConstants.VerificationItemCategory);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(verificationItem.SuperCategory, Is.EqualTo(new[] { itemCategoryInTheChain }), "the super category found in the chain, not a new one");
+                Assert.That(clone.DefinedCategory.Any(x => x.ShortName == VandVConstants.VnVItemCategory), Is.False);
+            });
+        }
+
+        [Test]
         public void VerifyBuildThingsToCreateWithoutRequirementCategory()
         {
             this.siteLibrary.DefinedCategory.Clear();

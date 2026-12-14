@@ -234,6 +234,7 @@ namespace COMETwebapp.Tests.ViewModels.Components.RequirementsEditor
             var verifies = vandV.Categories[VandVConstants.VerifiesCategory];
             var plan = new RequirementsSpecification { Iid = Guid.NewGuid(), ShortName = VandVConstants.VandVSpecificationShortName, Name = VandVConstants.VandVSpecificationName };
             var item = new Requirement { Iid = Guid.NewGuid(), ShortName = "VNV_R01_1", Category = { vandV.Categories[VandVConstants.VnVItemCategory] } };
+            item.Definition.Add(new Definition { Iid = Guid.NewGuid(), LanguageCode = "nl", Content = "Weeg de eenheid." });
             item.ParameterValue.Add(new SimpleParameterValue { Iid = Guid.NewGuid(), ParameterType = vandV.ParameterTypes[VandVConstants.Status], Value = new ValueArray<string>(["Passed"]) });
             this.specification.Requirement.Add(item);
             this.iteration.RequirementsSpecification.Add(plan);
@@ -244,6 +245,7 @@ namespace COMETwebapp.Tests.ViewModels.Components.RequirementsEditor
             var hiddenParameterTypes = this.viewModel.GetExportableParameterTypes();
             var hiddenCategories = this.viewModel.GetExportableRelationshipCategories();
             var hiddenDetails = this.viewModel.GetRelationshipDetails(this.topRequirement);
+            var hiddenLanguages = this.viewModel.GetExportableDefinitionLanguages();
 
             this.viewModel.ExportConfiguration.IncludeVandV = true;
 
@@ -253,15 +255,19 @@ namespace COMETwebapp.Tests.ViewModels.Components.RequirementsEditor
                 Assert.That(hiddenParameterTypes, Does.Not.Contain(vandV.ParameterTypes[VandVConstants.Status]));
                 Assert.That(hiddenCategories, Is.Empty);
                 Assert.That(hiddenDetails, Is.Empty);
+                Assert.That(hiddenLanguages, Does.Not.Contain("nl"), "a language only V&V requirements use");
 
                 Assert.That(this.viewModel.AvailableSpecifications, Does.Contain(plan));
                 Assert.That(this.viewModel.GetExportableParameterTypes(), Does.Contain(vandV.ParameterTypes[VandVConstants.Status]));
                 Assert.That(this.viewModel.GetExportableRelationshipCategories(), Is.EqualTo(new[] { verifies }));
                 Assert.That(this.viewModel.GetRelationshipDetails(this.topRequirement), Has.Count.EqualTo(1));
+                Assert.That(this.viewModel.GetExportableDefinitionLanguages(), Does.Contain("nl"));
             });
 
             this.viewModel.ExportConfiguration.SelectedParameterTypes = [vandV.ParameterTypes[VandVConstants.Status], this.massParameterType];
             this.viewModel.ExportConfiguration.SelectedRelationshipCategories = [verifies];
+            this.viewModel.ExportConfiguration.SelectedSpecifications = [plan, this.specification];
+            this.viewModel.ExportConfiguration.DefinitionLanguageCode = "nl";
             this.viewModel.ExportConfiguration.IncludeVandV = false;
             this.exportService.Setup(x => x.ExportAndDownloadAsync(It.IsAny<IExporter>())).Returns(Task.CompletedTask);
 
@@ -271,7 +277,16 @@ namespace COMETwebapp.Tests.ViewModels.Components.RequirementsEditor
             {
                 Assert.That(this.viewModel.ExportConfiguration.SelectedParameterTypes, Is.EqualTo(new[] { this.massParameterType }), "a V&V value column picked earlier is dropped");
                 Assert.That(this.viewModel.ExportConfiguration.SelectedRelationshipCategories, Is.Empty);
+                Assert.That(this.viewModel.ExportConfiguration.SelectedSpecifications, Is.EqualTo(new[] { this.specification }), "the V&V plan picked earlier is dropped");
+                Assert.That(this.viewModel.ExportConfiguration.DefinitionLanguageCode, Is.Null, "a language only V&V requirements use is dropped");
             });
+
+            this.viewModel.ExportConfiguration.IncludeVandV = true;
+            this.viewModel.ExportConfiguration.SelectedSpecifications = [plan];
+            this.viewModel.ExportConfiguration.IncludeVandV = false;
+            this.viewModel.IsVisible = true;
+
+            Assert.That(this.viewModel.ExportConfiguration.SelectedSpecifications, Is.Empty, "opening the dialog drops the V&V plan, so the dialog shows the 'All specifications' it exports");
         }
     }
 }

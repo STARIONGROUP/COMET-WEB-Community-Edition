@@ -122,6 +122,8 @@ namespace COMETwebapp.Tests.Utilities.VandV
         public void VerifyBuild()
         {
             var empty = VandVModel.Build(null, null);
+            var both = this.data.AddRequirement(this.vandVSpecification, "VNV_BOTH", VandVConstants.VnVItemCategory, VandVConstants.VnVStepCategory);
+            this.data.Link(this.secondItem, both, VandVConstants.HasStepCategory);
             var model = this.data.BuildModel();
 
             Assert.Multiple(() =>
@@ -134,7 +136,8 @@ namespace COMETwebapp.Tests.Utilities.VandV
                 Assert.That(model.Iteration, Is.SameAs(this.data.Iteration));
                 Assert.That(model.VandVSpecification, Is.SameAs(this.vandVSpecification));
                 Assert.That(model.Reports, Is.EqualTo(new[] { this.report }));
-                Assert.That(model.Items, Is.EqualTo(new[] { this.firstItem, this.secondItem, this.uncoveringItem }));
+                Assert.That(model.Items, Is.EqualTo(new[] { this.firstItem, this.secondItem, this.uncoveringItem }), "a requirement with both the item and the step category is counted once, as a step");
+                Assert.That(model.GetSteps(this.secondItem), Is.EqualTo(new[] { both }));
                 Assert.That(model.Activities, Is.EqualTo(new[] { this.activity }));
                 Assert.That(model.RequirementsToCover, Is.EqualTo(new[] { this.firstRequirement, this.secondRequirement, this.thirdRequirement }));
                 Assert.That(model.Annotations, Has.Count.EqualTo(1));

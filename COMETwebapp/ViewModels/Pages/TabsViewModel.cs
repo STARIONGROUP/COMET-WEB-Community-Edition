@@ -518,8 +518,8 @@ namespace COMETwebapp.ViewModels.Pages
                 return false;
             }
 
-            var result = await this.sessionService.ReadIteration(iterationSetup, domainToUse);
-            return result.IsSuccess;
+            await this.sessionService.ReadIteration(iterationSetup, domainToUse);
+            return true;
         }
 
         /// <summary>
