@@ -138,18 +138,28 @@ namespace COMETwebapp.Components.Tabs
                 return this.ViewModel.SelectedApplication != null;
             }
 
+            if (this.IsEngineeringModelView)
+            {
+                return this.ViewModel.SelectedEngineeringModel != null && this.ViewModel.SelectedDomainOfExpertise != null;
+            }
+
             return base.AreRequiredFieldSelected() && this.ViewModel.SelectedApplication != null;
         }
 
         /// <summary>
-        /// Opens a model and navigates to the selected application/view
+        /// Opens a model and navigates to the selected application/view, or says why that failed and stays on the form
         /// </summary>
         /// <returns>A <see cref="Task" /></returns>
         private async Task OpenModelAndNavigateToView()
         {
-            await this.ViewModel.OpenTab(this.Panel);
+            var result = await this.ViewModel.OpenTab(this.Panel);
+            this.ErrorMessage = result.IsFailed ? string.Join(", ", result.Errors.Select(x => x.Message)) : string.Empty;
             await this.InvokeAsync(this.StateHasChanged);
-            this.OnTabOpened?.Invoke();
+
+            if (result.IsSuccess)
+            {
+                this.OnTabOpened?.Invoke();
+            }
         }
 
         /// <summary>

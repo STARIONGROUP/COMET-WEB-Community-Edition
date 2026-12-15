@@ -60,6 +60,16 @@ namespace COMETwebapp.Tests.IntegrationTests.PageModels
         public ILocator BlazorError => this.page.Locator("#blazor-error-ui");
 
         /// <summary>
+        /// Gets the "Open" button of the home "Open Tab" card.
+        /// </summary>
+        public ILocator OpenTabButton => this.page.Locator("#opentab__button");
+
+        /// <summary>
+        /// Gets the View selector of the home "Open Tab" card, hidden once a tab has replaced the card.
+        /// </summary>
+        public ILocator ViewSelection => this.page.Locator("#view-selection");
+
+        /// <summary>
         /// Gets the horizontally scrolling strip that holds the open tabs of the first (left-most) panel. It is matched
         /// on its application-owned class rather than on an id because a split view renders one strip per panel.
         /// </summary>
@@ -92,24 +102,54 @@ namespace COMETwebapp.Tests.IntegrationTests.PageModels
         /// <returns>A <see cref="Task" />.</returns>
         public async Task OpenApplicationTabAsync(string applicationName)
         {
-            await this.EnsureOpenTabFormVisibleAsync();
-
-            await this.SelectComboItemAsync("view-selection", applicationName);
-
-            // The View combo commits on lost focus, which is what makes the model/domain/iteration selectors this view
-            // needs appear; blur it, then fill exactly those selectors.
-            await this.page.Locator("input[name=view-selection]").BlurAsync();
+            await this.SelectViewAsync(applicationName);
 
             foreach (var selector in RequiredSelectorsFor(applicationName))
             {
                 await this.SelectFirstComboItemAsync(selector);
             }
 
-            await this.page.Locator("#opentab__button").ClickAsync();
+            await this.OpenTabButton.ClickAsync();
 
             // Opening a tab loads the selected iteration from the COMET server, a network round-trip that can be slow on
             // CI. Once it completes the tab content replaces the "Open Tab" selection card.
-            await Expect(this.page.Locator("#view-selection")).ToBeHiddenAsync(new LocatorAssertionsToBeHiddenOptions { Timeout = E2ETestBase.ServerRoundTripTimeoutMilliseconds });
+            await Expect(this.ViewSelection).ToBeHiddenAsync(new LocatorAssertionsToBeHiddenOptions { Timeout = E2ETestBase.ServerRoundTripTimeoutMilliseconds });
+        }
+
+        /// <summary>
+        /// Selects the given application as the View on the home "Open Tab" card and leaves the model, domain and
+        /// iteration selectors as the form preselected them, so a test can check what was restored.
+        /// </summary>
+        /// <param name="applicationName">The application display name, e.g. "Model Dashboard".</param>
+        /// <returns>A <see cref="Task" />.</returns>
+        public async Task SelectViewAsync(string applicationName)
+        {
+            await this.EnsureOpenTabFormVisibleAsync();
+
+            await this.SelectComboItemAsync("view-selection", applicationName);
+
+            // The View combo commits on lost focus, which is what makes the model/domain/iteration selectors this view
+            // needs appear.
+            await this.page.Locator("input[name=view-selection]").BlurAsync();
+        }
+
+        /// <summary>
+        /// Opens a combo box of the "Open Tab" card, reads the text of its items and closes it again without changing
+        /// what it selects.
+        /// </summary>
+        /// <param name="comboId">The combo box component id, e.g. "model-selection".</param>
+        /// <returns>The text of the items, in the order the combo lists them.</returns>
+        public async Task<IReadOnlyList<string>> GetComboItemsAsync(string comboId)
+        {
+            await Expect(this.page.Locator($"#{comboId}")).ToBeVisibleAsync();
+            await this.OpenComboAsync(comboId);
+
+            var items = await this.OpenDropdownItems.AllInnerTextsAsync();
+
+            await this.page.Keyboard.PressAsync("Escape");
+            await Expect(this.OpenDropdownItems).ToHaveCountAsync(0);
+
+            return [.. items.Select(x => x.Trim())];
         }
 
         /// <summary>
@@ -175,7 +215,7 @@ namespace COMETwebapp.Tests.IntegrationTests.PageModels
                 await openNewTab.ClickAsync();
             }
 
-            await Expect(this.page.Locator("#view-selection")).ToBeVisibleAsync();
+            await Expect(this.ViewSelection).ToBeVisibleAsync();
         }
 
         /// <summary>

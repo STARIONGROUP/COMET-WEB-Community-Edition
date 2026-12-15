@@ -39,12 +39,19 @@ namespace COMETwebapp.Tests.IntegrationTests
     /// uses its own fresh browser (these tests need an unauthenticated starting state).
     /// </summary>
     /// <remarks>
-    /// Unlike the other end-to-end fixtures these tests do not need a COMET Web Services server: the archive is the data
-    /// source. <see cref="VerifyUserCanOpenAnArchive" /> does need an archive to upload and goes inconclusive without one.
+    /// Unlike the other end-to-end fixtures most of these tests do not need a COMET Web Services server: the archive is the
+    /// data source. <see cref="VerifyUserCanOpenAnArchive" /> does need an archive to upload and goes inconclusive without one.
+    /// <see cref="VerifyArchiveAfterAServerSessionOpensAModel" /> needs both the archive and the server.
     /// </remarks>
     [TestFixture]
     public class ArchiveLoginTestFixture : E2ETestBase
     {
+        /// <summary>
+        /// The application opened on both the server session and the archive, a view on an iteration so that the model,
+        /// the iteration and the domain are all restored.
+        /// </summary>
+        private const string ModelDashboard = "Model Dashboard";
+
         /// <summary>
         /// Gets the full path of the Annex C3 archive to open (env <c>COMET_E2E_ARCHIVE</c>). No archive is committed to
         /// the repository, so the test that uploads one is skipped unless this points at a readable archive.
@@ -178,6 +185,39 @@ namespace COMETwebapp.Tests.IntegrationTests
 
             await Expect(this.Home.SessionSidebar).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = ServerRoundTripTimeoutMilliseconds });
             await Expect(this.Archive.ReadOnlyBanner).ToBeVisibleAsync();
+            await Expect(this.Tabs.BlazorError).ToBeHiddenAsync();
+        }
+
+        [Test]
+        public async Task VerifyArchiveAfterAServerSessionOpensAModel()
+        {
+            Assume.That(ArchivePath, Is.Not.Null.And.Not.Empty, "Set COMET_E2E_ARCHIVE to the path of an Annex C3 archive to run this test.");
+            Assume.That(File.Exists(ArchivePath), Is.True, $"The archive '{ArchivePath}' referenced by COMET_E2E_ARCHIVE does not exist.");
+
+            // what was last used survives a logout, so the server session leaves its model, iteration and domain behind (#1007)
+            await this.Login.NavigateAsync(AppUrl);
+            await this.Login.LoginAsync(ServerUrl, Username, Password);
+            await this.Tabs.SelectViewAsync(ModelDashboard);
+            var serverModel = (await this.Tabs.GetComboItemsAsync("model-selection"))[0];
+            await this.Tabs.OpenApplicationTabAsync(ModelDashboard);
+            await this.Home.LogoutAsync();
+
+            await this.Archive.SelectArchiveConnectionAsync();
+            await this.Archive.OpenArchiveAsync(ArchivePath, Username, ArchivePassword);
+            await this.Tabs.SelectViewAsync(ModelDashboard);
+
+            // the selectors only render once the server has applied the view, and the Open button's state with them
+            await Expect(this.Page.Locator("#iteration-selection")).ToBeVisibleAsync(new LocatorAssertionsToBeVisibleOptions { Timeout = ServerRoundTripTimeoutMilliseconds });
+            var openEnabled = await this.Tabs.OpenTabButton.IsEnabledAsync();
+
+            // an archive holding the server's model would rightly restore it by iid, so it would not show the bug
+            Assume.That(await this.Tabs.GetComboItemsAsync("model-selection"), Does.Not.Contain(serverModel), $"The archive must not hold '{serverModel}', the model the server session opened.");
+
+            // the form may only preselect what the archive holds, which here is nothing; a model of the closed server
+            // session would enable Open, and opening it crashes the page
+            Assert.That(openEnabled, Is.False, "nothing of the closed server session is preselected");
+
+            await this.Tabs.OpenApplicationTabAsync(ModelDashboard);
             await Expect(this.Tabs.BlazorError).ToBeHiddenAsync();
         }
     }
