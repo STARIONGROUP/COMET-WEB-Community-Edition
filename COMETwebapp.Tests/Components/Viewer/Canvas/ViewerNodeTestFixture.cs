@@ -27,8 +27,11 @@ namespace COMETwebapp.Tests.Components.Viewer.Canvas
     using COMET.Web.Common.Test.Helpers;
 
     using COMETwebapp.Components.Viewer;
+    using COMETwebapp.Model;
     using COMETwebapp.ViewModels.Components.Shared;
     using COMETwebapp.ViewModels.Components.Viewer;
+
+    using Microsoft.AspNetCore.Components.Web.Virtualization;
 
     using Moq;
 
@@ -73,6 +76,24 @@ namespace COMETwebapp.Tests.Components.Viewer.Canvas
                 Assert.That(this.nodeComponent.ViewModel, Is.Not.Null);
                 Assert.That(this.nodeComponent.Level, Is.EqualTo(1));
             });
+        }
+
+        [Test]
+        public void VerifyHiddenChildrenAreNotVirtualized()
+        {
+            var drawnChild = new ViewerNodeViewModel(new SceneObject(null));
+            var hiddenChild = new ViewerNodeViewModel(new SceneObject(null)) { IsDrawn = false };
+            var hiddenParentOfDrawnChild = new ViewerNodeViewModel(new SceneObject(null)) { IsDrawn = false };
+            hiddenParentOfDrawnChild.AddChild(new ViewerNodeViewModel(new SceneObject(null)));
+            this.componentViewModel.AddChild(drawnChild);
+            this.componentViewModel.AddChild(hiddenChild);
+            this.componentViewModel.AddChild(hiddenParentOfDrawnChild);
+            this.componentViewModel.IsExpanded = true;
+
+            this.renderedComponent.Render();
+
+            Assert.That(this.renderedComponent.FindComponent<Virtualize<ViewerNodeViewModel>>().Instance.Items, Is.EqualTo(new[] { drawnChild, hiddenParentOfDrawnChild }),
+                "a node rendering nothing is not virtualized, since zero-height items resize the spacers without end; a hidden node holding a drawn one still renders it");
         }
     }
 }

@@ -70,6 +70,46 @@ namespace COMETwebapp.Tests.IntegrationTests
         }
 
         /// <summary>
+        /// Verifies that the "Only elements owned by … domain" switch of the View menu narrows the product tree and that
+        /// switching it off shows the elements of every domain again (issue #981).
+        /// </summary>
+        /// <returns>A <see cref="Task" />.</returns>
+        [Test]
+        public async Task VerifyOnlyOwnedNodesToggle()
+        {
+            await this.PageModel.ExpandNodesAsync(12);
+
+            var allNodeCount = await this.PageModel.TreeNodes.CountAsync();
+            var allOwners = await this.GetNodeOwnersAsync();
+
+            Assume.That(allOwners, Has.Count.GreaterThan(1), "the seed product tree must hold elements owned by different domains");
+
+            await this.PageModel.ViewMenuButton.ClickAsync();
+            List<string> filteredOwners;
+
+            try
+            {
+                await this.PageModel.OnlyOwnedNodesToggle.ClickAsync();
+                await Expect(this.PageModel.TreeNodes).Not.ToHaveCountAsync(allNodeCount);
+
+                filteredOwners = await this.GetNodeOwnersAsync();
+                Assert.That(filteredOwners, Has.Count.LessThan(allOwners.Count), "the elements of other domains are hidden, apart from the ancestors of an owned one");
+            }
+            finally
+            {
+                await this.PageModel.OnlyOwnedNodesToggle.ClickAsync();
+                await this.Page.Keyboard.PressAsync("Escape");
+            }
+
+            // the tree is virtualized and the filter leaves the branches it revealed expanded, so the rendered nodes are not
+            // the initial ones, but an element of a domain hidden by the filter comes back
+            var notFilteredOwners = string.Concat(filteredOwners.Select(owner => $":not([title=\"{owner.Replace("\\", "\\\\").Replace("\"", "\\\"")}\"])"));
+            await Expect(this.PageModel.TreeNodes.Locator($".starion-pill[title^='Owning Domain Of Expertise']{notFilteredOwners}")).Not.ToHaveCountAsync(0);
+
+            await Expect(this.Tabs.BlazorError).ToBeHiddenAsync();
+        }
+
+        /// <summary>
         /// Verifies that the product tree scrolls independently (issue #931): once the tree holds more nodes than fit
         /// on one screen, neither the shell nor the tab content area scrolls as a whole, so the tree scrolls inside its
         /// own section and the selected element's cards stay in view instead of being scrolled away.
@@ -97,6 +137,19 @@ namespace COMETwebapp.Tests.IntegrationTests
 
             await Expect(this.PageModel.DetailsPanel).ToBeInViewportAsync();
             await Expect(this.Tabs.BlazorError).ToBeHiddenAsync();
+        }
+
+        /// <summary>
+        /// Gets the distinct owner pill titles of the rendered nodes of the product tree.
+        /// </summary>
+        /// <returns>The distinct owner pill titles.</returns>
+        private async Task<List<string>> GetNodeOwnersAsync()
+        {
+            // read in one round trip, so a re-render between reading the pills and their titles cannot interfere
+            var owners = await this.PageModel.TreeNodes.Locator(".starion-pill[title^='Owning Domain Of Expertise']")
+                .EvaluateAllAsync<string[]>("pills => pills.map(pill => pill.title)");
+
+            return [.. owners.Distinct()];
         }
     }
 }

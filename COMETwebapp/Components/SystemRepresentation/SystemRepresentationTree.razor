@@ -20,7 +20,11 @@ along with this program. If not, see http://www.gnu.org/licenses/.
 @inherits DisposableComponent
 
 <div id="product-tree-container">
-    <ProductTreeToolbar ViewModel="this.ViewModel" ButtonId="systemTreeViewMenuButton"/>
+    <ProductTreeToolbar ViewModel="this.ViewModel" ButtonId="systemTreeViewMenuButton">
+        <DxCheckBox @bind-Checked="@this.ViewModel.ShowOnlyOwned"
+                    CheckType="CheckType.Switch"
+                    data-testid="only-owned-nodes-toggle">Only elements owned by @(this.ViewModel.CurrentDomain?.Name ?? "my") domain</DxCheckBox>
+    </ProductTreeToolbar>
 
     <div id="product-tree-nodes-section">
         @if (this.ViewModel.RootViewModel is not null)

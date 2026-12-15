@@ -72,6 +72,22 @@ namespace COMETwebapp.Tests.IntegrationTests.PageModels
         public ILocator CategoryFilter => this.Page.Locator("[data-testid=requirement-category-filter]");
 
         /// <summary>
+        /// Gets the "View" layout-and-display options cog in the toolbar.
+        /// </summary>
+        public ILocator ViewMenuButton => this.Body.Locator("[id^='reqViewMenuButton']");
+
+        /// <summary>
+        /// Gets the "Only Requirements owned by … domain" toggle, which lives inside the <see cref="ViewMenuButton" />
+        /// dropdown (open the cog before interacting with it).
+        /// </summary>
+        public ILocator OnlyOwnedRequirementsToggle => this.Page.Locator("[data-testid=only-owned-requirements-toggle]");
+
+        /// <summary>
+        /// Gets the requirement rows of the document viewer.
+        /// </summary>
+        public ILocator RequirementRows => this.Document.Locator(".req-row");
+
+        /// <summary>
         /// Gets the specification rows in the table of contents.
         /// </summary>
         public ILocator TableOfContentsRows => this.Page.Locator(".req-tree-row");

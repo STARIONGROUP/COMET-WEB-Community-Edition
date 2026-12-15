@@ -243,6 +243,43 @@ namespace COMETwebapp.Tests.ViewModels.Components.RequirementsEditor
         }
 
         [Test]
+        public async Task VerifyIsOwnedRequirements()
+        {
+            await TaskHelper.WaitWhileAsync(() => this.viewModel.IsLoading);
+
+            Assert.That(this.viewModel.IsOwnedRequirements, Is.False, "the filter is off by default");
+
+            this.viewModel.IsOwnedRequirements = true;
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(this.viewModel.GetRequirements(this.specification), Is.Empty, "a requirement owned by another domain is hidden");
+                Assert.That(this.viewModel.GetRequirements(this.operateGroup), Is.EqualTo(new[] { this.operateRequirement }));
+                Assert.That(this.viewModel.GetRequirements(this.c4iGroup), Is.EqualTo(new[] { this.c4iRequirement }));
+                Assert.That(this.viewModel.ShouldDisplayGroup(this.operateGroup), Is.True);
+            });
+
+            this.sessionService.Setup(x => x.GetDomainOfExpertise(this.iteration)).Returns(this.thermalDomain);
+            this.messageBus.SendMessage(new DomainChangedEvent(this.iteration, this.thermalDomain));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(() => this.viewModel.GetRequirements(this.specification), Is.EqualTo(new[] { this.topRequirement }).After(2000, 25),
+                    "switching domain re-evaluates which requirements are owned");
+                Assert.That(this.viewModel.ShouldDisplayGroup(this.operateGroup), Is.False, "a group without an owned requirement is hidden");
+                Assert.That(this.viewModel.GetGroups(this.specification), Is.Empty);
+            });
+
+            this.viewModel.NavigateToRequirement(this.c4iRequirement);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(this.viewModel.IsOwnedRequirements, Is.False, "navigating clears the owned filter so the target renders");
+                Assert.That(this.viewModel.GetRequirements(this.c4iGroup), Is.EqualTo(new[] { this.c4iRequirement }));
+            });
+        }
+
+        [Test]
         public async Task VerifyCollapseToggle()
         {
             await TaskHelper.WaitWhileAsync(() => this.viewModel.IsLoading);

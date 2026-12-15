@@ -22,6 +22,7 @@
 
 namespace COMETwebapp.Tests.IntegrationTests
 {
+    using System.Text.RegularExpressions;
     using System.Threading.Tasks;
 
     using COMETwebapp.Tests.IntegrationTests.PageModels;
@@ -91,6 +92,48 @@ namespace COMETwebapp.Tests.IntegrationTests
             await this.PageModel.OpenFirstSpecificationAsync();
 
             await Expect(this.PageModel.DocumentSpecificationTitle).ToBeVisibleAsync();
+        }
+
+        /// <summary>
+        /// Verifies that the "Only Requirements owned by … domain" switch of the View menu leaves only the requirements
+        /// owned by the current domain in the document, and that switching it off shows them all again (issue #981).
+        /// </summary>
+        /// <returns>A <see cref="Task" />.</returns>
+        [Test]
+        public async Task VerifyOnlyOwnedRequirementsToggle()
+        {
+            Assume.That(await this.PageModel.HasSpecificationsAsync(), Is.True, "the open model has no requirement specifications to open");
+
+            await this.PageModel.OpenFirstSpecificationAsync();
+            await Expect(this.PageModel.DocumentSpecificationTitle).ToBeVisibleAsync();
+
+            var allRequirementCount = await this.PageModel.RequirementRows.CountAsync();
+
+            await this.PageModel.ViewMenuButton.ClickAsync();
+            await Expect(this.PageModel.OnlyOwnedRequirementsToggle).ToBeVisibleAsync();
+
+            var label = await this.PageModel.OnlyOwnedRequirementsToggle.InnerTextAsync();
+            var domainName = Regex.Match(label, "owned by (.+) domain").Groups[1].Value.Trim();
+            var ownedRowFilter = new LocatorFilterOptions { Has = this.Page.GetByTitle($"Owner: {domainName}", new PageGetByTitleOptions { Exact = true }) };
+            var ownedRequirementCount = await this.PageModel.RequirementRows.Filter(ownedRowFilter).CountAsync();
+
+            Assume.That(ownedRequirementCount, Is.LessThan(allRequirementCount), "the first specification must hold a requirement owned by another domain");
+
+            try
+            {
+                await this.PageModel.OnlyOwnedRequirementsToggle.ClickAsync();
+
+                await Expect(this.PageModel.RequirementRows).ToHaveCountAsync(ownedRequirementCount);
+                await Expect(this.PageModel.RequirementRows.Filter(ownedRowFilter)).ToHaveCountAsync(ownedRequirementCount);
+            }
+            finally
+            {
+                await this.PageModel.OnlyOwnedRequirementsToggle.ClickAsync();
+            }
+
+            await Expect(this.PageModel.RequirementRows).ToHaveCountAsync(allRequirementCount);
+            await this.Page.Keyboard.PressAsync("Escape");
+            await Expect(this.Tabs.BlazorError).ToBeHiddenAsync();
         }
 
         /// <summary>

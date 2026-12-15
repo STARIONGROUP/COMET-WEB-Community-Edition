@@ -66,6 +66,12 @@ namespace COMETwebapp.Tests.IntegrationTests.PageModels
         public ILocator ViewMenuButton => this.Page.Locator(".model-editor-root").Locator("[id^='modelEditorViewMenuButton']");
 
         /// <summary>
+        /// Gets the "Only elements owned by my domain" toggle, which lives inside the <see cref="ViewMenuButton" /> dropdown
+        /// (open the cog before interacting with it).
+        /// </summary>
+        public ILocator OnlyOwnedElementsToggle => this.Page.Locator("[data-testid=only-owned-elements-toggle]");
+
+        /// <summary>
         /// Gets the element search text box.
         /// </summary>
         public ILocator SearchBox => this.Page.Locator("#search-textbox");

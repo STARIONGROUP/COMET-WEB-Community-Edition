@@ -120,6 +120,12 @@ namespace COMETwebapp.Components.ModelEditor
         public bool ShowName { get; set; } = true;
 
         /// <summary>
+        /// Gets or sets a value indicating whether both trees list only the elements owned by the current domain of the model
+        /// they show. Held here, not per tree, so the source and target panels always filter the same way.
+        /// </summary>
+        public bool ShowOnlyOwned { get; set; }
+
+        /// <summary>
         /// Gets or sets the <see cref="IJSRuntime" /> used to initialise the column resizers
         /// </summary>
         [Inject]

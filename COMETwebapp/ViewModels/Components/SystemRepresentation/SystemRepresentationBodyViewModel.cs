@@ -128,6 +128,7 @@ namespace COMETwebapp.ViewModels.Components.SystemRepresentation
             }
 
             this.IsLoading = true;
+            this.ProductTreeViewModel.CurrentDomain = this.CurrentDomain;
             this.OnOptionFilterChange(this.OptionSelector.SelectedOption);
             this.IsLoading = false;
         }
@@ -243,6 +244,7 @@ namespace COMETwebapp.ViewModels.Components.SystemRepresentation
         protected override async Task OnDomainChanged()
         {
             await base.OnDomainChanged();
+            this.ProductTreeViewModel.CurrentDomain = this.CurrentDomain;
 
             if (this.CurrentDomain != null)
             {

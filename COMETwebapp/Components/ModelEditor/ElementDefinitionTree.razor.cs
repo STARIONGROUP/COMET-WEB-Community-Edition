@@ -23,6 +23,7 @@
 namespace COMETwebapp.Components.ModelEditor
 {
     using CDP4Common.EngineeringModelData;
+    using CDP4Common.SiteDirectoryData;
 
     using COMETwebapp.ViewModels.Components.ModelEditor;
     using COMETwebapp.ViewModels.Components.ModelEditor.Rows;
@@ -80,6 +81,13 @@ namespace COMETwebapp.Components.ModelEditor
         /// </summary>
         [Parameter]
         public bool ShowName { get; set; } = true;
+
+        /// <summary>
+        /// Gets or sets a value indicating whether only the nodes owned by the current domain of the shown iteration are
+        /// listed, together with the definitions that hold an owned usage
+        /// </summary>
+        [Parameter]
+        public bool ShowOnlyOwned { get; set; }
 
         /// <summary>
         /// Gets or sets optional content rendered at the start of the tree header, to the left of the model
@@ -198,6 +206,26 @@ namespace COMETwebapp.Components.ModelEditor
         public string SearchTerm { get; set; } = string.Empty;
 
         /// <summary>
+        /// The <see cref="DxTreeView.CustomFilter" />, always set and never replaced: the tree filters a changed filter string with
+        /// the custom filter of the previous render, so swapping the delegate would filter one step late. <see cref="IsNodeMatch" />
+        /// reads the current state instead
+        /// </summary>
+        private readonly Func<ITreeViewNodeInfo, bool> treeCustomFilter;
+
+        /// <summary>
+        /// The <see cref="DomainOfExpertise" /> the owned filter matches against, read once per render by <see cref="GetTreeFilterString" />
+        /// </summary>
+        private DomainOfExpertise ownedNodeFilterDomain;
+
+        /// <summary>
+        /// Initializes a new instance of the <see cref="ElementDefinitionTree" /> class.
+        /// </summary>
+        public ElementDefinitionTree()
+        {
+            this.treeCustomFilter = this.IsNodeMatch;
+        }
+
+        /// <summary>
         /// Method invoked after each time the component has been rendered. Note that the component does
         /// not automatically re-render after the completion of any returned <see cref="Task" />, because
         /// that would cause an infinite render loop.
@@ -254,6 +282,41 @@ namespace COMETwebapp.Components.ModelEditor
         public void ClearSelection()
         {
             this.TreeView.ClearSelection();
+        }
+
+        /// <summary>
+        /// Gets the filter string handed to the <see cref="DxTreeView" />. The tree only runs its <see cref="DxTreeView.CustomFilter" />
+        /// on a non-empty filter string and only filters again when that string changes, so while <see cref="ShowOnlyOwned" /> is
+        /// set the string carries the current domain next to the <see cref="SearchTerm" />
+        /// </summary>
+        /// <returns>The filter string</returns>
+        private string GetTreeFilterString()
+        {
+            if (!this.ShowOnlyOwned)
+            {
+                return this.SearchTerm;
+            }
+
+            this.ownedNodeFilterDomain = this.ViewModel.CurrentDomain;
+            return $"{this.SearchTerm}|{this.ownedNodeFilterDomain?.Iid}";
+        }
+
+        /// <summary>
+        /// Determines whether a tree node matches the <see cref="SearchTerm" /> and, while <see cref="ShowOnlyOwned" /> is set, is
+        /// owned by the current domain of the shown iteration. The tree keeps the ancestors of a matching node, so a definition
+        /// holding an owned usage stays visible
+        /// </summary>
+        /// <param name="nodeInfo">The <see cref="ITreeViewNodeInfo" /> of the node</param>
+        /// <returns><c>true</c> if the node is shown</returns>
+        private bool IsNodeMatch(ITreeViewNodeInfo nodeInfo)
+        {
+            var matchesSearch = string.IsNullOrEmpty(this.SearchTerm) || (nodeInfo.Text?.Contains(this.SearchTerm, StringComparison.OrdinalIgnoreCase) ?? false);
+
+            return matchesSearch
+                   && (!this.ShowOnlyOwned
+                       || (this.ownedNodeFilterDomain != null
+                           && nodeInfo.DataItem is ElementBaseTreeRowViewModel row
+                           && row.ElementBase?.Owner?.Iid == this.ownedNodeFilterDomain.Iid));
         }
 
         /// <summary>

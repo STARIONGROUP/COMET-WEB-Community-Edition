@@ -26,6 +26,7 @@ namespace COMETwebapp.ViewModels.Components.ModelEditor
 
     using CDP4Common.CommonData;
     using CDP4Common.EngineeringModelData;
+    using CDP4Common.SiteDirectoryData;
 
     using CDP4Dal;
     using CDP4Dal.Events;
@@ -118,6 +119,12 @@ namespace COMETwebapp.ViewModels.Components.ModelEditor
         /// Gets or a collection of selectable <see cref="Iteration"/>s
         /// </summary>
         public ObservableCollection<IterationData> Iterations { get; } = [];
+
+        /// <summary>
+        /// Gets the <see cref="DomainOfExpertise" /> of the active participant in the <see cref="Iteration" /> this tree shows,
+        /// or <c>null</c> when no <see cref="Iteration" /> is selected
+        /// </summary>
+        public DomainOfExpertise CurrentDomain => this.Iteration == null ? null : this.sessionService.GetDomainOfExpertise(this.Iteration);
 
         /// <summary>
         /// Gets the collection of the <see cref="ElementDefinitionTreeRowViewModel" /> for target model

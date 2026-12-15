@@ -46,6 +46,10 @@
                 <DxCheckBox @bind-Checked="@this.ShowName" CheckType="CheckType.Switch">Full name</DxCheckBox>
                 <DxCheckBox @bind-Checked="@this.ShowOwner" CheckType="CheckType.Switch">Owner</DxCheckBox>
                 <DxCheckBox @bind-Checked="@this.ShowCategories" CheckType="CheckType.Switch">Categories</DxCheckBox>
+                <DxCheckBox @bind-Checked="@this.ShowOnlyOwned"
+                            CheckType="CheckType.Switch"
+                            data-testid="only-owned-elements-toggle"
+                            title="Show only the element definitions and usages owned by your domain of expertise in each model">Only elements owned by my domain</DxCheckBox>
             </ViewOptionsMenu>
         </div>
     </div>
@@ -79,6 +83,7 @@
                     ShowName="@this.ShowName"
                     ShowOwner="@this.ShowOwner"
                     ShowCategories="@this.ShowCategories"
+                    ShowOnlyOwned="@this.ShowOnlyOwned"
                     AllowNodeDrag="(_, model) => model is ElementDefinitionTreeRowViewModel or ElementUsageTreeRowViewModel"
                     IsModelSelectionEnabled="true">
                     <HeaderPrefix>
@@ -123,6 +128,7 @@
                     ShowName="@this.ShowName"
                     ShowOwner="@this.ShowOwner"
                     ShowCategories="@this.ShowCategories"
+                    ShowOnlyOwned="@this.ShowOnlyOwned"
                     AllowNodeDrag="(_, model) => model is ElementDefinitionTreeRowViewModel or ElementUsageTreeRowViewModel"
                     IsModelSelectionEnabled="false">
                 </ElementDefinitionTree>

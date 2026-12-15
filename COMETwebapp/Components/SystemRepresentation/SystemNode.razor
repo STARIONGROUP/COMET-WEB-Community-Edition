@@ -101,7 +101,7 @@ along with this program. If not, see http://www.gnu.org/licenses/.
     @if (this.ViewModel.GetChildren().Count > 0 && this.ViewModel.IsExpanded)
     {
         <div class="children">
-            <Virtualize TItem="SystemNodeViewModel" Items="@this.ViewModel.GetChildren()" Context="child">
+            <Virtualize TItem="SystemNodeViewModel" Items="@this.ViewModel.GetRenderedChildren()" Context="child">
                 @{
                     var level = this.ViewModel.Level + 1;
                     <SystemNode ViewModel="@child" Level="@level"/>

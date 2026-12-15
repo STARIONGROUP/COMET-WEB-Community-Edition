@@ -62,6 +62,55 @@ namespace COMETwebapp.Tests.IntegrationTests
         }
 
         /// <summary>
+        /// Verifies that the "Only elements owned by my domain" switch of the View menu narrows the source model tree
+        /// and that switching it off shows every element again (issue #981).
+        /// </summary>
+        /// <returns>A <see cref="Task" />.</returns>
+        [Test]
+        public async Task VerifyOnlyOwnedElementsToggle()
+        {
+            await Expect(this.PageModel.SourceElements.First).ToBeVisibleAsync();
+
+            var allElementCount = await this.PageModel.SourceElements.CountAsync();
+            var allOwners = await this.GetSourceOwnersAsync();
+
+            Assume.That(allOwners, Has.Count.GreaterThan(1), "the source model must hold elements owned by different domains");
+
+            await this.PageModel.ViewMenuButton.ClickAsync();
+
+            try
+            {
+                await this.PageModel.OnlyOwnedElementsToggle.ClickAsync();
+                await Expect(this.PageModel.SourceElements).Not.ToHaveCountAsync(allElementCount);
+            }
+            finally
+            {
+                await this.PageModel.OnlyOwnedElementsToggle.ClickAsync();
+                await this.Page.Keyboard.PressAsync("Escape");
+            }
+
+            // the filter leaves the branches it revealed expanded, so the element count differs, but every owner is back
+            foreach (var owner in allOwners)
+            {
+                await Expect(this.PageModel.SourceElements.GetByTitle(owner, new LocatorGetByTitleOptions { Exact = true }).First).ToBeAttachedAsync();
+            }
+            await Expect(this.Tabs.BlazorError).ToBeHiddenAsync();
+        }
+
+        /// <summary>
+        /// Gets the distinct owner pill titles of the rendered elements of the source model tree.
+        /// </summary>
+        /// <returns>The distinct owner pill titles.</returns>
+        private async Task<List<string>> GetSourceOwnersAsync()
+        {
+            // read in one round trip, so a re-render between reading the pills and their titles cannot interfere
+            var owners = await this.PageModel.SourceElements.Locator(".starion-pill[title^='Owning Domain Of Expertise']")
+                .EvaluateAllAsync<string[]>("pills => pills.map(pill => pill.title)");
+
+            return [.. owners.Distinct()];
+        }
+
+        /// <summary>
         /// Verifies that the Model Editor panels scroll independently (issue #934): even with the page introduction
         /// box shown, the application fits both the shell content area and the tab content area, so a vertical scroll
         /// no longer moves everything at once but scrolls the model tree panel it happens over.
