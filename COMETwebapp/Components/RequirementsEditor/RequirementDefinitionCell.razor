@@ -30,5 +30,9 @@ Copyright (c) 2023-2026 Starion Group S.A.
 }
 else
 {
-    <span class="req-def-display" title="Click to edit" @onclick="this.StartEdit">@this.GetDefinitionDisplay()</span>
+    <span class="req-def-display" title="Click to edit" @onclick="this.StartEdit">
+        <CascadingValue Name="SearchTerm" Value="@this.ViewModel?.SearchText">
+            <CardField Context="@this.GetDefinitionDisplay()" AllowSearch="@this.HasDefinition"/>
+        </CascadingValue>
+    </span>
 }

@@ -378,6 +378,25 @@ namespace COMETwebapp.Tests.Components.SystemRepresentation
         }
 
         [Test]
+        public async Task VerifyTreeSearchHighlightsNodeLabelAndTags()
+        {
+            var renderer = this.context.Render<SystemRepresentationBody>(parameters => parameters.Add(p => p.CurrentThing, this.iteration));
+
+            await TaskHelper.WaitWhileAsync(() => this.viewModel.IsLoading);
+            await renderer.InvokeAsync(() => this.viewModel.OptionSelector.SelectedOption = this.iteration.DefaultOption);
+
+            var tree = renderer.FindComponent<SystemRepresentationTree>();
+
+            await renderer.InvokeAsync(() => this.viewModel.ProductTreeViewModel.SearchText = "testel");
+
+            tree.WaitForAssertion(() => Assert.That(tree.Find(".node-text span.search-mark").TextContent, Is.EqualTo("TestEl"), "The matched part of the node label must be highlighted."));
+
+            await renderer.InvokeAsync(() => this.viewModel.ProductTreeViewModel.SearchText = "st");
+
+            tree.WaitForAssertion(() => Assert.That(tree.FindAll(".node-pills span.search-mark").Select(mark => mark.TextContent), Does.Contain("ST"), "The matched part of the category tag must be highlighted."));
+        }
+
+        [Test]
         public void VerifySessionRefresh()
         {
             this.viewModel.OptionSelector.SelectedOption = this.iteration.DefaultOption;

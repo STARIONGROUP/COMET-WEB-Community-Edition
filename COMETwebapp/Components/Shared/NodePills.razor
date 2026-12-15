@@ -24,7 +24,7 @@ along with this program. If not, see http://www.gnu.org/licenses/.
 {
     @if (this.ShowOwner && this.ElementBase.Owner != null)
     {
-        <StarionPill ColorSeed="@($"owner:{this.ElementBase.Owner.ShortName}")" Title="@($"Owning Domain Of Expertise: {this.ElementBase.Owner.ShortName}")">@this.ElementBase.Owner.ShortName</StarionPill>
+        <StarionPill ColorSeed="@($"owner:{this.ElementBase.Owner.ShortName}")" Title="@($"Owning Domain Of Expertise: {this.ElementBase.Owner.ShortName}")"><CardField Context="@this.ElementBase.Owner.ShortName"/></StarionPill>
     }
 
     @if (this.ShowCategories)

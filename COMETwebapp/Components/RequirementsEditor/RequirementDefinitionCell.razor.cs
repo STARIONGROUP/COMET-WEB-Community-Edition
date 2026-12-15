@@ -64,6 +64,12 @@ namespace COMETwebapp.Components.RequirementsEditor
         private bool IsDirty => !string.Equals(this.editingDefinition ?? string.Empty, GetDefinition(this.Requirement), StringComparison.Ordinal);
 
         /// <summary>
+        /// Gets a value indicating whether <see cref="Requirement" /> has definition content, so only real content (never
+        /// the click-to-add placeholder) is highlighted by the search.
+        /// </summary>
+        private bool HasDefinition => !string.IsNullOrWhiteSpace(GetDefinition(this.Requirement));
+
+        /// <summary>
         /// Gets the definition text of the given <paramref name="requirement" /> (its first definition).
         /// </summary>
         /// <param name="requirement">The <see cref="Requirement" /></param>

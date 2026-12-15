@@ -84,7 +84,7 @@ along with this program. If not, see http://www.gnu.org/licenses/.
                     label ??= this.ViewModel.Title;
                 }
                 <div class="node-label-tags">
-                    <p class="node-text">@label</p>
+                    <p class="node-text"><CardField Context="@label"/></p>
 
                     <span class="node-pills">
                         <NodePills ElementBase="@elementBase" ShowOwner="@(this.TreeViewModel?.ShowOwner != false)" ShowCategories="@(this.TreeViewModel?.ShowCategories != false)"/>

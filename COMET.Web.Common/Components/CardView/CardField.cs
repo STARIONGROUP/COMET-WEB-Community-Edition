@@ -103,11 +103,11 @@ namespace COMET.Web.Common.Components.CardView
         protected override void BuildRenderTree(RenderTreeBuilder builder)
         {
             base.BuildRenderTree(builder);
-            var value = string.IsNullOrWhiteSpace(this.FieldName) ? this.Context.ToString(): typeAccessor[this.Context, this.FieldName].ToString();
+            var value = string.IsNullOrWhiteSpace(this.FieldName) ? this.Context?.ToString() : typeAccessor[this.Context, this.FieldName]?.ToString();
 
             if (this.AllowSearch && !string.IsNullOrWhiteSpace(value) && !string.IsNullOrWhiteSpace(this.SearchTerm))
             {
-                var separatorPattern = $"({this.SearchTerm})";
+                var separatorPattern = $"({Regex.Escape(this.SearchTerm)})";
                 var result = Regex.Split(value, separatorPattern, RegexOptions.IgnoreCase, TimeSpan.FromSeconds(30));
                 var elementCounter = 0;
 

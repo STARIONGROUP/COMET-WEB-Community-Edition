@@ -98,6 +98,26 @@ namespace COMETwebapp.Tests.Components.RequirementsEditor
         }
 
         [Test]
+        public void VerifySearchTextIsHighlightedInDefinition()
+        {
+            this.viewModel.Setup(x => x.SearchText).Returns("defin");
+
+            var cell = this.Render();
+            var mark = cell.Find(".req-def-display span.search-mark");
+
+            var undefinedCell = this.context.Render<RequirementDefinitionCell>(parameters => parameters
+                .Add(p => p.ViewModel, this.viewModel.Object)
+                .Add(p => p.Requirement, new Requirement { Iid = Guid.NewGuid(), ShortName = "R2" }));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(mark.TextContent, Is.EqualTo("defin"));
+                Assert.That(cell.Find(".req-def-display").TextContent, Is.EqualTo("Initial definition"), "highlighting must not change the text");
+                Assert.That(undefinedCell.FindAll("span.search-mark"), Is.Empty, "the placeholder is not definition content and must not be highlighted");
+            });
+        }
+
+        [Test]
         public async Task VerifyClickingDisplayEntersEditModeAndShowsDirtyOnChange()
         {
             var cell = this.Render();

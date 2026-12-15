@@ -144,5 +144,31 @@ namespace COMETwebapp.Tests.Components.Shared
 
             Assert.That(rendered.FindAll("span.starion-pill"), Is.Empty);
         }
+
+        /// <summary>
+        /// Verifies that a cascaded search term is highlighted inside the matching category pill only.
+        /// </summary>
+        [Test]
+        public void VerifySearchTermHighlightsMatchingPill()
+        {
+            var categories = new List<Category>
+            {
+                new() { Iid = Guid.NewGuid(), ShortName = "CAT1", Name = "Category One", PermissibleClass = { ClassKind.ElementDefinition } },
+                new() { Iid = Guid.NewGuid(), ShortName = "OTHER", Name = "Other", PermissibleClass = { ClassKind.ElementDefinition } }
+            };
+
+            var rendered = this.context.Render<CategoryPills>(parameters => parameters
+                .Add(p => p.Categories, categories)
+                .AddCascadingValue("SearchTerm", "at1"));
+
+            var marks = rendered.FindAll("span.starion-pill span.search-mark");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(marks, Has.Count.EqualTo(1));
+                Assert.That(marks[0].TextContent, Is.EqualTo("AT1"));
+                Assert.That(rendered.FindAll("span.starion-pill")[0].TextContent, Is.EqualTo("CAT1"), "highlighting must not change the pill text");
+            });
+        }
     }
 }

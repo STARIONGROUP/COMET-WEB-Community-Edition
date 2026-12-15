@@ -134,5 +134,30 @@ namespace COMETwebapp.Tests.Components.Shared
             Assert.That(() => component = this.Render(null, true, true), Throws.Nothing);
             Assert.That(component.FindAll("span.starion-pill"), Is.Empty);
         }
+
+        /// <summary>
+        /// Verifies that a cascaded search term is highlighted in the owner pill and in the category pills.
+        /// </summary>
+        [Test]
+        public void VerifySearchTermHighlightsOwnerAndCategoryPills()
+        {
+            var component = this.context.Render<NodePills>(parameters => parameters
+                .Add(p => p.ElementBase, this.elementDefinition)
+                .Add(p => p.ShowOwner, true)
+                .Add(p => p.ShowCategories, true)
+                .AddCascadingValue("SearchTerm", "s"));
+
+            var marks = component.FindAll("span.search-mark").Select(mark => mark.TextContent).ToList();
+
+            Assert.That(marks, Has.Count.EqualTo(2).And.All.EqualTo("S"), "the owner 'SYS' has two matches, the category 'KUR' none");
+
+            component = this.context.Render<NodePills>(parameters => parameters
+                .Add(p => p.ElementBase, this.elementDefinition)
+                .Add(p => p.ShowOwner, true)
+                .Add(p => p.ShowCategories, true)
+                .AddCascadingValue("SearchTerm", "ku"));
+
+            Assert.That(component.Find("span.search-mark").TextContent, Is.EqualTo("KU"));
+        }
     }
 }

@@ -30,7 +30,9 @@ along with this program. If not, see http://www.gnu.org/licenses/.
         @if (this.ViewModel.RootViewModel is not null)
         {
             <CascadingValue Value="this.ViewModel" IsFixed="false">
-                <SystemNode ViewModel="this.ViewModel.RootViewModel" Level="0"/>
+                <CascadingValue Name="SearchTerm" Value="this.ViewModel.SearchText">
+                    <SystemNode ViewModel="this.ViewModel.RootViewModel" Level="0"/>
+                </CascadingValue>
             </CascadingValue>
         }
     </div>

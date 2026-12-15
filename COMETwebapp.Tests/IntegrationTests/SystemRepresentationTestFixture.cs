@@ -71,7 +71,7 @@ namespace COMETwebapp.Tests.IntegrationTests
 
         /// <summary>
         /// Verifies that the "Only elements owned by … domain" switch of the View menu narrows the product tree and that
-        /// switching it off shows the elements of every domain again (issue #981).
+        /// switching it off shows the elements of every domain again.
         /// </summary>
         /// <returns>A <see cref="Task" />.</returns>
         [Test]
@@ -136,6 +136,36 @@ namespace COMETwebapp.Tests.IntegrationTests
             });
 
             await Expect(this.PageModel.DetailsPanel).ToBeInViewportAsync();
+            await Expect(this.Tabs.BlazorError).ToBeHiddenAsync();
+        }
+
+        /// <summary>
+        /// Verifies that the tree search highlights the searched text in the node labels and in the category tags
+        /// and that the highlight is removed when the search is cleared.
+        /// </summary>
+        /// <returns>A <see cref="Task" />.</returns>
+        [Test]
+        public async Task VerifySearchHighlightsNodeLabelAndTags()
+        {
+            await Expect(this.PageModel.TreeNodes.First).ToBeVisibleAsync();
+
+            var rootLabel = (await this.PageModel.TreeNodes.First.Locator(".node-text").InnerTextAsync()).Trim();
+            Assume.That(rootLabel, Has.Length.GreaterThanOrEqualTo(3), "the seed model's root element must have a name");
+
+            await this.PageModel.SearchAsync(rootLabel[..3]);
+            await Expect(this.PageModel.LabelSearchMarks.First).ToHaveTextAsync(rootLabel[..3]);
+
+            await this.PageModel.SearchAsync(string.Empty);
+            await Expect(this.PageModel.LabelSearchMarks).ToHaveCountAsync(0);
+
+            await this.PageModel.ExpandNodesAsync(5);
+            await Expect(this.PageModel.CategoryPills.First).ToBeVisibleAsync();
+
+            var category = (await this.PageModel.CategoryPills.First.InnerTextAsync()).Trim();
+
+            await this.PageModel.SearchAsync(category);
+            await Expect(this.PageModel.PillSearchMarks.Filter(new LocatorFilterOptions { HasText = category }).First).ToBeVisibleAsync();
+
             await Expect(this.Tabs.BlazorError).ToBeHiddenAsync();
         }
 

@@ -220,6 +220,7 @@ namespace COMETwebapp.Tests.Components.Common
             {
                 Assert.That(markup, Does.Contain("group-card"), "Matching group must still render.");
                 Assert.That(markup, Does.Contain("Temperature"), "Matching parameter must still render.");
+                Assert.That(rendered.Find("h6 span.search-mark").TextContent, Is.EqualTo("Temp"), "The matched part of the parameter type name must be highlighted.");
             });
         }
 
@@ -249,6 +250,7 @@ namespace COMETwebapp.Tests.Components.Common
             {
                 Assert.That(markup, Does.Contain("group-card"), "Group must render when the search term matches the parameter owner.");
                 Assert.That(markup, Does.Contain("Temperature"), "The owner-matched parameter must still render.");
+                Assert.That(rendered.Find("span.starion-pill span.search-mark").TextContent, Is.EqualTo("SYS"), "The matched owner must be highlighted in its pill.");
             });
         }
     }
