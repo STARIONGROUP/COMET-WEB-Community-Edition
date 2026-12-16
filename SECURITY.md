@@ -34,6 +34,13 @@ Each release can be checked for known vulnerabilities:
   gh attestation verify CDP4.WEB.Common.x.y.z.nupkg --repo STARIONGROUP/COMET-WEB-Community-Edition --predicate-type https://cyclonedx.org/bom
   ```
 
+Releases are immutable: once a release is published, its files cannot be added, changed or removed, and its tag cannot be moved or deleted. GitHub signs an attestation for each published release, so a release and any file downloaded from it can be checked:
+
+```
+gh release verify web-x.y.z --repo STARIONGROUP/COMET-WEB-Community-Edition
+gh release verify-asset web-x.y.z sbom-web-x.y.z.spdx.json --repo STARIONGROUP/COMET-WEB-Community-Edition
+```
+
 ## Handling a vulnerability (maintainers)
 
 **In a dependency** (a NuGet package, the .NET runtime or an Alpine package):
