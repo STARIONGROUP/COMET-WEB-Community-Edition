@@ -53,6 +53,7 @@
     <PackageReference Include="System.Linq.Dynamic.Core" />
   </ItemGroup>
   <ItemGroup Label="override transitive vulnerable dependency">
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
     <PackageReference Include="System.Formats.Asn1" />
   </ItemGroup>
   <ItemGroup>
