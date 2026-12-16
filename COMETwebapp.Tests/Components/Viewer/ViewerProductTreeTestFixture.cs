@@ -27,6 +27,8 @@ namespace COMETwebapp.Tests.Components.Viewer
     using COMET.Web.Common.Test.Helpers;
 
     using COMETwebapp.Components.Viewer;
+    using COMETwebapp.Model;
+    using COMETwebapp.Model.Viewer.Primitives;
     using COMETwebapp.Utilities;
     using COMETwebapp.ViewModels.Components.Viewer;
 
@@ -80,6 +82,26 @@ namespace COMETwebapp.Tests.Components.Viewer
                 Assert.That(() => component.FindComponent<COMET.Web.Common.Components.SearchBar>(), Throws.Nothing);
                 Assert.That(() => component.Find("[id^='viewerTreeViewMenuButton']"), Throws.Nothing);
             }
+        }
+
+        /// <summary>
+        /// Verifies that the tree's search text is highlighted in the node labels, and the highlight follows the
+        /// search text as it is typed and cleared.
+        /// </summary>
+        [Test]
+        public async Task VerifySearchTextIsHighlightedInNodeLabel()
+        {
+            this.viewModel.RootViewModel = new ViewerNodeViewModel(new SceneObject(new Cube(1, 1, 1))) { Title = "Battery pack" };
+
+            var component = this.context.Render<ViewerProductTree>(parameters => parameters.Add(p => p.ViewModel, this.viewModel));
+
+            Assert.That(component.FindAll("span.search-mark"), Is.Empty);
+
+            await component.InvokeAsync(() => this.viewModel.SearchText = "PACK");
+            component.WaitForAssertion(() => Assert.That(component.Find(".node-text span.search-mark").TextContent, Is.EqualTo("pack")));
+
+            await component.InvokeAsync(() => this.viewModel.SearchText = string.Empty);
+            component.WaitForAssertion(() => Assert.That(component.FindAll("span.search-mark"), Is.Empty));
         }
     }
 }

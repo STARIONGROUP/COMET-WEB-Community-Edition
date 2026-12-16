@@ -21,7 +21,7 @@
 
 @foreach (var category in this.VisibleCategories)
 {
-    <StarionPill @key="category" ColorSeed="@($"category:{category.ShortName}")" Title="@($"Category: {this.Label(category)}")">@this.Label(category)</StarionPill>
+    <StarionPill @key="category" ColorSeed="@($"category:{category.ShortName}")" Title="@($"Category: {this.Label(category)}")"><CardField Context="@this.Label(category)"/></StarionPill>
 }
 
 @if (this.OverflowCategories.Count > 0)

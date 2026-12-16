@@ -28,7 +28,9 @@
         @if (this.ViewModel.RootViewModel is not null)
         {
             <CascadingValue Value="this.ViewModel" IsFixed="false">
-                <ViewerNode ViewModel="this.ViewModel.RootViewModel" Level="0"/>
+                <CascadingValue Name="SearchTerm" Value="this.ViewModel.SearchText">
+                    <ViewerNode ViewModel="this.ViewModel.RootViewModel" Level="0"/>
+                </CascadingValue>
             </CascadingValue>
         }
     </div>

@@ -90,6 +90,31 @@ namespace COMETwebapp.Tests.IntegrationTests.PageModels
         public ILocator TreeNodesSection => this.Page.Locator("#product-tree-nodes-section");
 
         /// <summary>
+        /// Gets the search highlights in the tree node labels.
+        /// </summary>
+        public ILocator LabelSearchMarks => this.TreeNodesSection.Locator(".node-text .search-mark");
+
+        /// <summary>
+        /// Gets the search highlights in the tree node owner and category pills.
+        /// </summary>
+        public ILocator PillSearchMarks => this.TreeNodesSection.Locator(".node-pills .search-mark");
+
+        /// <summary>
+        /// Gets the category pills of the tree nodes.
+        /// </summary>
+        public ILocator CategoryPills => this.TreeNodesSection.Locator(".node-pills .starion-pill[title^='Category:']");
+
+        /// <summary>
+        /// Types the given term into the tree search bar.
+        /// </summary>
+        /// <param name="term">The search term.</param>
+        /// <returns>A <see cref="Task" />.</returns>
+        public Task SearchAsync(string term)
+        {
+            return this.SearchBar.Locator("input").FillAsync(term);
+        }
+
+        /// <summary>
         /// Expands the first collapsed node in the tree.
         /// </summary>
         /// <returns>A <see cref="Task" />.</returns>

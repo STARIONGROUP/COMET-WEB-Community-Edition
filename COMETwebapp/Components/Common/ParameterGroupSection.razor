@@ -100,18 +100,20 @@
                                           OnGroupDragEnd="this.OnGroupDragEnd"/>
                 }
                 <div class="param-cards">
-                    @foreach (var row in this.DirectRows)
-                    {
-                        <ParameterCard Row="@row"
-                                       OnEditParameter="this.OnEditParameter"
-                                       OnDeleteParameter="this.OnDeleteParameter"
-                                       OnCreateSubscription="this.OnCreateSubscription"
-                                       OnDeleteSubscription="this.OnDeleteSubscription"
-                                       OnCreateOverride="this.OnCreateOverride"
-                                       OnDeleteOverride="this.OnDeleteOverride"
-                                       OnCardDragStart="this.OnCardDragStart"
-                                       OnCardDragEnd="this.OnCardDragEnd"/>
-                    }
+                    <CascadingValue Name="SearchTerm" Value="@this.SearchTerm">
+                        @foreach (var row in this.DirectRows)
+                        {
+                            <ParameterCard Row="@row"
+                                           OnEditParameter="this.OnEditParameter"
+                                           OnDeleteParameter="this.OnDeleteParameter"
+                                           OnCreateSubscription="this.OnCreateSubscription"
+                                           OnDeleteSubscription="this.OnDeleteSubscription"
+                                           OnCreateOverride="this.OnCreateOverride"
+                                           OnDeleteOverride="this.OnDeleteOverride"
+                                           OnCardDragStart="this.OnCardDragStart"
+                                           OnCardDragEnd="this.OnCardDragEnd"/>
+                        }
+                    </CascadingValue>
                 </div>
             </div>
         }

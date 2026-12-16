@@ -28,7 +28,7 @@
     <div class="d-flex align-items-center" style="margin-bottom:2px;gap:6px;">
         <h6 title="@this.Row.ParameterTypeName"
             style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:0;">
-            @this.Row.ParameterTypeName
+            <CardField Context="@this.Row.ParameterTypeName"/>
             @if (this.Row.IsOptionDependent)
             {
                 <CometIcon Icon="IconName.Settings" CssClass="option-dep-icon" Title="Option dependent parameter"/>
@@ -36,7 +36,7 @@
         </h6>
         <div class="d-flex align-items-center flex-nowrap" style="flex-shrink:0;">
             <StarionPill ColorSeed="@($"owner:{this.Row.Owner}")" Title="@($"Owning Domain Of Expertise: {this.Row.Owner}")" Style="white-space:nowrap;flex-shrink:0;">
-                @this.Row.Owner
+                <CardField Context="@this.Row.Owner"/>
             </StarionPill>
             @if (this.OnCreateSubscription.HasDelegate && this.Row.CanSubscribe)
             {
