@@ -53,20 +53,20 @@ Both release paths run on GitHub Actions; nothing needs to be built or pushed fr
 
 1. In a pull request, set `<Version>` and `<PackageReleaseNotes>` in `COMET.Web.Common/COMET.Web.Common.csproj` and `COMET.Web.Common.Test/COMET.Web.Common.Test.csproj`; both packages are released with the same version. Merge it into `development`.
 2. Run the [Nuget-Release](https://github.com/STARIONGROUP/COMET-WEB-Community-Edition/actions/workflows/nuget-release.yml) workflow (**Actions → Nuget-Release → Run workflow**) with that version. It checks the version against both csproj files, builds and tests the solution, packs both packages (each `.nupkg` contains an SPDX SBOM, written by `dotnet pack`), generates a CycloneDX SBOM for each and attests it, and pushes the packages to nuget.org using [trusted publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing), then tags the commit `common-x.y.z` and creates a draft GitHub release with the release notes, packages and SBOMs.
-3. Review the draft release and publish it.
+3. Review the draft release and publish it. Releases are immutable: check the attached files first, because nothing can be added, changed or removed after publishing.
 
 ### Web application
 
 1. In a pull request, set `<Version>` in `COMETwebapp/COMETwebapp.csproj` and merge it into `development`.
-2. Tag that commit `web-x.y.z` and push the tag. The [Publish Docker Container](https://github.com/STARIONGROUP/COMET-WEB-Community-Edition/actions/workflows/publish-docker-container.yml) workflow builds the image and scans it for vulnerabilities; it stops when the image has a high or critical vulnerability with a fix available. Otherwise it pushes the image, with an SBOM and provenance attestation, to [Docker Hub](https://hub.docker.com/r/stariongroup/comet-web-community-edition) as `web-x.y.z` and `latest`, redeploys https://comet-web.cdp4.org, and creates a draft `web-x.y.z` GitHub release with notes generated from the pull requests merged since the previous `web-x.y.z` tag and the scan report attached.
+2. Tag that commit `web-x.y.z` and push the tag. The [Publish Docker Container](https://github.com/STARIONGROUP/COMET-WEB-Community-Edition/actions/workflows/publish-docker-container.yml) workflow builds the image and scans it for vulnerabilities; it stops when the image has a high or critical vulnerability with a fix available. Otherwise it pushes the image, with an SBOM and provenance attestation, to [Docker Hub](https://hub.docker.com/r/stariongroup/comet-web-community-edition) and the [GitHub Container Registry](https://github.com/STARIONGROUP/COMET-WEB-Community-Edition/pkgs/container/comet-web-community-edition) (`ghcr.io/stariongroup/comet-web-community-edition`) as `web-x.y.z` and `latest`, redeploys https://comet-web.cdp4.org, and creates a draft `web-x.y.z` GitHub release with notes generated from the pull requests merged since the previous `web-x.y.z` tag, and the scan report and the image's SBOM (SPDX) attached.
 
    ```
    $ git tag -a web-x.y.z -m "Release web-x.y.z"
    $ git push origin web-x.y.z
    ```
-3. Review the draft release, edit the notes and publish it.
+3. Review the draft release, edit the notes and publish it. Releases are immutable: check the attached files first, because nothing can be added, changed or removed after publishing.
 
-Do not create the GitHub release yourself, and do not create the tag with `gh release create` or in the GitHub release form: the workflow then stops before publishing anything. To recover, delete the release (keep the tag) and re-run the workflow.
+Do not create the GitHub release yourself, and do not create the tag with `gh release create` or in the GitHub release form: the workflow then stops before publishing anything. If that release is still a draft, delete it (keep the tag) and re-run the workflow. A published release cannot be recovered, because releases are immutable and its tag name cannot be reused: release the next patch version instead.
 
 ## Web Application Build and Deploy using Podman - Manual
 
