@@ -1,0 +1,237 @@
+name: Docker Base Image Update
+
+# Checks whether Microsoft has published a newer servicing tag of the ASP.NET Core runtime image the
+# Dockerfile is based on (same .NET major.minor, newest patch and newest Alpine release). If so, it
+# opens a pull request against development that updates the FROM line, and builds and starts the
+# Docker image from that pull request to check that the application comes up. The result is reported
+# on the pull request.
+#
+# .NET security releases ship on Patch Tuesday (the second Tuesday of the month); the weekly run on
+# Wednesday picks them up the next day, and also catches out-of-band releases.
+
+on:
+  schedule:
+    - cron: '0 6 * * 3'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docker-base-image-update
+  cancel-in-progress: false
+
+env:
+  DOCKERFILE: COMETwebapp/Dockerfile
+  STATUS_CONTEXT: Docker image smoke test
+
+jobs:
+  update:
+    name: Check for a newer base image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      statuses: write
+    outputs:
+      branch: ${{ steps.pr.outputs.branch }}
+      sha: ${{ steps.pr.outputs.sha }}
+      pr: ${{ steps.pr.outputs.pr }}
+    steps:
+      - name: Checkout development
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: development
+
+      - name: Find the newest base image tag
+        id: tag
+        run: |
+          set -euo pipefail
+          current=$(sed -nE 's#^FROM mcr\.microsoft\.com/dotnet/aspnet:([^ ]+).*#\1#p' "$DOCKERFILE")
+          if ! [[ "$current" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)-alpine3\.([0-9]+)$ ]]; then
+            echo "::error::unexpected base image tag '$current' in $DOCKERFILE"
+            exit 1
+          fi
+          channel="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}"
+
+          # all tags of the form <channel>.<patch>-alpine3.<minor>; newest patch first, then newest Alpine
+          latest=$(curl -fsSL --proto '=https' --tlsv1.2 https://mcr.microsoft.com/v2/dotnet/aspnet/tags/list \
+            | jq -r '.tags[]' \
+            | grep -E "^${channel//./\\.}\.[0-9]+-alpine3\.[0-9]+$" \
+            | sed -E 's/^[0-9]+\.[0-9]+\.([0-9]+)-alpine3\.([0-9]+)$/\1 \2 &/' \
+            | sort -k1,1n -k2,2n \
+            | tail -n 1 \
+            | cut -d' ' -f3)
+
+          echo "current=$current" >> "$GITHUB_OUTPUT"
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+          echo "channel=$channel" >> "$GITHUB_OUTPUT"
+          echo "$DOCKERFILE: aspnet:$current, newest available: aspnet:$latest"
+
+      - name: Create pull request
+        id: pr
+        if: steps.tag.outputs.latest != '' && steps.tag.outputs.latest != steps.tag.outputs.current
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CURRENT: ${{ steps.tag.outputs.current }}
+          LATEST: ${{ steps.tag.outputs.latest }}
+          CHANNEL: ${{ steps.tag.outputs.channel }}
+        run: |
+          set -euo pipefail
+          branch="docker-base-image/aspnet-$LATEST"
+
+          # a pull request for this tag, open or closed, means it has been proposed before
+          existing=$(gh pr list --head "$branch" --state all --json number --jq length)
+          if [ "$existing" != "0" ]; then
+            echo "A pull request for aspnet:$LATEST has already been opened"
+            exit 0
+          fi
+
+          runtime="${LATEST%%-*}"
+          security=$(curl -fsSL --proto '=https' --tlsv1.2 "https://builds.dotnet.microsoft.com/dotnet/release-metadata/$CHANNEL/releases.json" \
+            | jq -r --arg v "$runtime" '.releases[] | select(."release-version" == $v) | .security' || true)
+          # the release metadata can be published later than the image
+          security=${security:-unknown}
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898333+github-actions[bot]@users.noreply.github.com"
+
+          # a branch without a pull request is left over from an earlier run that failed after the push;
+          # its pull request is opened now
+          if git ls-remote --exit-code --heads origin "$branch" > /dev/null; then
+            echo "Branch $branch exists without a pull request, opening one for it"
+            git fetch origin "$branch"
+            git checkout -b "$branch" FETCH_HEAD
+          else
+            sed -i -E "s#^FROM mcr\.microsoft\.com/dotnet/aspnet:[^ ]+#FROM mcr.microsoft.com/dotnet/aspnet:$LATEST#" "$DOCKERFILE"
+            git checkout -b "$branch"
+            git commit -am "[Bump] dotnet/aspnet from $CURRENT to $LATEST"
+            git push origin "$branch"
+          fi
+
+          body=$(cat <<EOF
+          Updates the Docker runtime base image from \`mcr.microsoft.com/dotnet/aspnet:$CURRENT\` to \`mcr.microsoft.com/dotnet/aspnet:$LATEST\`.
+
+          - .NET runtime: $runtime ([release notes](https://github.com/dotnet/core/blob/main/release-notes/$CHANNEL/$runtime/$runtime.md))
+          - Security release: $security
+
+          The Docker image is built from this branch and started to check that the application becomes ready; the result is reported as the \`$STATUS_CONTEXT\` status and in a comment below.
+
+          This pull request was opened with the workflow token, so the \`pull_request\` workflows (code quality, CodeQL, end-to-end tests) do not start on their own: close and reopen the pull request, or push a commit to the branch, to run them.
+
+          After merging, push a \`web-x.y.z\` tag to publish a new image so operators get the updated runtime.
+
+          Opened by the [Docker Base Image Update](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}) workflow.
+          EOF
+          )
+
+          url=$(gh pr create \
+            --base development \
+            --head "$branch" \
+            --title "[Bump] dotnet/aspnet from $CURRENT to $LATEST" \
+            --body "$body")
+
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "pr=${url##*/}" >> "$GITHUB_OUTPUT"
+
+      - name: Mark the smoke test as pending on the pull request
+        if: steps.pr.outputs.sha != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${{ github.repository }}/statuses/${{ steps.pr.outputs.sha }}" \
+            -f state=pending \
+            -f context="$STATUS_CONTEXT" \
+            -f description="Building and starting the Docker image" \
+            -f target_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+
+  # A pull request opened with the GITHUB_TOKEN does not start pull_request workflows,
+  # so the image is built and started from here and the result is reported on the pull request below.
+  smoke-test:
+    name: Build and start the Docker image
+    needs: update
+    if: needs.update.outputs.sha != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the pull request branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.update.outputs.sha }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build the Docker image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: ${{ env.DOCKERFILE }}
+          load: true
+          push: false
+          tags: comet-web-community-edition:base-image-update
+          secrets: |
+            "DEVEXPRESS_NUGET_KEY=${{ secrets.DEVEXPRESS_NUGET_KEY }}"
+            "PACKAGE_TOKEN=${{ secrets.PACKAGE_TOKEN }}"
+
+      - name: Start the container
+        run: docker run -d --name cometweb -p 8080:8080 comet-web-community-edition:base-image-update
+
+      - name: Wait for the application to be ready
+        run: |
+          for i in $(seq 1 60); do
+            code=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8080/ready || true)
+            if [ "$code" = "200" ]; then
+              echo "COMET WEB application is ready"
+              exit 0
+            fi
+            if [ "$(docker inspect -f '{{.State.Running}}' cometweb)" != "true" ]; then
+              echo "::error::the container stopped before the application became ready"
+              exit 1
+            fi
+            echo "waiting for the COMET WEB application... ($i) [/ready HTTP $code]"
+            sleep 5
+          done
+          echo "::error::the application did not become ready in time"
+          exit 1
+
+      - name: Show the container log
+        if: always()
+        run: docker logs cometweb || true
+
+      - name: Stop the container
+        if: always()
+        run: docker rm -f cometweb || true
+
+  report:
+    name: Report on the pull request
+    needs: [update, smoke-test]
+    if: always() && needs.update.outputs.sha != ''
+    runs-on: ubuntu-latest
+    permissions:
+      statuses: write
+      pull-requests: write
+    steps:
+      - name: Set status and comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.smoke-test.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ "$RESULT" = "success" ]; then
+            state=success
+            message="The Docker image built from this branch started and became ready."
+          else
+            state=failure
+            message="The Docker image built from this branch did not build or did not become ready (result: $RESULT)."
+          fi
+
+          gh api "repos/${{ github.repository }}/statuses/${{ needs.update.outputs.sha }}" \
+            -f state="$state" \
+            -f context="$STATUS_CONTEXT" \
+            -f description="Docker image smoke test: $RESULT" \
+            -f target_url="$RUN_URL"
+
+          gh pr comment "${{ needs.update.outputs.pr }}" \
+            --repo "${{ github.repository }}" \
+            --body "$message See the [workflow run]($RUN_URL) for the build and container log."
