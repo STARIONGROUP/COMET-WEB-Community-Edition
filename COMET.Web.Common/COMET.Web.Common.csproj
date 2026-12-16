@@ -3,7 +3,7 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <LangVersion>Latest</LangVersion>
-    <Version>10.1.0</Version>
+    <Version>10.1.1</Version>
     <Title>CDP4 WEB Common</Title>
     <Description>A Common Library for any Blazor based application related to ECSS-E-TM-10-25</Description>
     <Company>Starion Group S.A.</Company>
@@ -21,12 +21,7 @@
     <IncludeSymbols>true</IncludeSymbols>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
     <PackageReleaseNotes>
-      [Fix] opening a model after switching from a server session to an Annex C3 archive no longer crashes: SessionService.ReadIteration returns a failed Result instead of throwing when the archive cannot be read, and OpenModelViewModel restores the last used model and domain by id from the current session only; fixes #1007
-      [Add] OpenModel.ErrorMessage has a protected setter
-      [Fix] CardField matches the search term as plain text (a term such as "(" no longer throws) and accepts null values; #982
-      [Update] dependencies: CDP4-COMET SDK 30.3.1, System.Linq.Dynamic.Core 1.8.1
-      [Security] override the vulnerable transitive dependency Microsoft.Bcl.Cryptography with 10.0.16 (GHSA-jhxf-6qff-p2jg)
-      [Add] a CycloneDX SBOM and a signed SBOM attestation are published with the package; #1002
+      [Add] the package contains an SPDX SBOM (_manifest/spdx_2.2/manifest.spdx.json); #1002
     </PackageReleaseNotes>
     <!-- dotnet pack writes an SPDX SBOM of the package into the .nupkg (_manifest/spdx_2.2/manifest.spdx.json) -->
     <GenerateSBOM>true</GenerateSBOM>

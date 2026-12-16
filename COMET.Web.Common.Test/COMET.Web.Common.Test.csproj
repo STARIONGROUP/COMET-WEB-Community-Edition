@@ -5,7 +5,7 @@
       <LangVersion>Latest</LangVersion>
       <ImplicitUsings>enable</ImplicitUsings>
       <Title>CDP4 WEB Common Test</Title>
-      <Version>10.1.0</Version>
+      <Version>10.1.1</Version>
       <Description>A Common Library that includes DevExpress Blazor and Tasks test helpers</Description>
       <Company>Starion Group S.A.</Company>
       <Copyright>Copyright 2023-2026 Starion Group S.A.</Copyright>
@@ -20,8 +20,7 @@
       <IncludeSymbols>true</IncludeSymbols>
       <SymbolPackageFormat>snupkg</SymbolPackageFormat>
       <PackageReleaseNotes>
-        [Security] override the vulnerable transitive dependency Microsoft.Extensions.Validation (from bunit) with 10.0.16 (GHSA-rqwp-67g9-2w53)
-        [Add] a CycloneDX SBOM and a signed SBOM attestation are published with the package; #1002
+        [Add] the package contains an SPDX SBOM (_manifest/spdx_2.2/manifest.spdx.json); #1002
       </PackageReleaseNotes>
       <!-- dotnet pack writes an SPDX SBOM of the package into the .nupkg (_manifest/spdx_2.2/manifest.spdx.json) -->
       <GenerateSBOM>true</GenerateSBOM>
