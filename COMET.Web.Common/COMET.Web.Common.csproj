@@ -28,6 +28,10 @@
       [Security] override the vulnerable transitive dependency Microsoft.Bcl.Cryptography with 10.0.16 (GHSA-jhxf-6qff-p2jg)
       [Add] a CycloneDX SBOM and a signed SBOM attestation are published with the package; #1002
     </PackageReleaseNotes>
+    <!-- dotnet pack writes an SPDX SBOM of the package into the .nupkg (_manifest/spdx_2.2/manifest.spdx.json) -->
+    <GenerateSBOM>true</GenerateSBOM>
+    <SbomGenerationPackageSupplier>Starion Group S.A.</SbomGenerationPackageSupplier>
+    <SbomGenerationNamespaceBaseUri>https://github.com/STARIONGROUP/COMET-WEB-Community-Edition</SbomGenerationNamespaceBaseUri>
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="AsyncEnumerator" />
@@ -47,6 +51,9 @@
     <PackageReference Include="ReactiveUI" />
     <PackageReference Include="System.Drawing.Common" />
     <PackageReference Include="System.Linq.Dynamic.Core" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Sbom.Targets" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup Label="override transitive vulnerable dependency">
     <PackageReference Include="Microsoft.Bcl.Cryptography" />
