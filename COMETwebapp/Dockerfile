@@ -5,9 +5,10 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 ARG DEVEXPRESS_NUGET_KEY
 ARG PACKAGE_TOKEN
 
-# Central package management: the projects resolve their versions from this file,
-# which MSBuild locates by walking up from each project directory.
-COPY Directory.Packages.props .
+# Central package management: the projects resolve their versions from Directory.Packages.props, and
+# Directory.Build.props makes the restore fail on high and critical vulnerabilities (NuGetAudit).
+# MSBuild locates both by walking up from each project directory.
+COPY Directory.Build.props Directory.Packages.props ./
 
 COPY COMET.Web.Common COMET.Web.Common
 COPY COMETwebapp COMETwebapp
@@ -24,7 +25,7 @@ RUN dotnet build COMETwebapp -c Release -o /app/build --no-restore
 FROM build AS publish
 RUN dotnet publish COMETwebapp -c Release -o /app/publish --no-restore
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.15-alpine3.24 AS final
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16-alpine3.25 AS final
 WORKDIR /app
 COPY --from=publish /app/publish .
 

@@ -34,7 +34,9 @@ There is **no committed `nuget.config`** — feeds are configured per-environmen
 
 ## CI Quality Gates
 
-PRs are gated by five workflows in `.github/workflows/`: `CodeQuality.yml` (SonarQube), `codeql.yml`, `semgrep.yml`, `nuget-reference-check.yml`, and `publish-docker-container.yml` (triggers on `web-*` tags). Style violations are caught here, not by `dotnet build` — there is no `.editorconfig` in the repo.
+PRs are gated by these workflows in `.github/workflows/`: `CodeQuality.yml` (SonarQube), `codeql.yml`, `semgrep.yml`, `nuget-reference-check.yml`, `end-to-end-tests.yml`, and `publish-docker-container.yml` (builds the image and fails on fixable HIGH/CRITICAL vulnerabilities found by Trivy; pushes only on `web-*` tags). Style violations are caught here, not by `dotnet build` — there is no `.editorconfig` in the repo.
+
+**NuGetAudit:** `Directory.Build.props` makes `dotnet restore` fail on high and critical vulnerabilities (NU1903/NU1904) in any package, transitive included — locally too. Fix one by overriding the transitive package in the "override transitive vulnerable dependency" ItemGroup of the project that brings it in, with its version in `Directory.Packages.props`. See `SECURITY.md` for how vulnerabilities are handled.
 
 ## Release Process
 

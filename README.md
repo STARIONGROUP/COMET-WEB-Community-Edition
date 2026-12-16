@@ -52,13 +52,13 @@ Both release paths run on GitHub Actions; nothing needs to be built or pushed fr
 ### NuGet packages
 
 1. In a pull request, set `<Version>` and `<PackageReleaseNotes>` in `COMET.Web.Common/COMET.Web.Common.csproj` and `COMET.Web.Common.Test/COMET.Web.Common.Test.csproj`; both packages are released with the same version. Merge it into `development`.
-2. Run the [Nuget-Release](https://github.com/STARIONGROUP/COMET-WEB-Community-Edition/actions/workflows/nuget-release.yml) workflow (**Actions → Nuget-Release → Run workflow**) with that version. It checks the version against both csproj files, builds and tests the solution, packs both packages and pushes them to nuget.org using [trusted publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing), then tags the commit `common-x.y.z` and creates a draft GitHub release with the release notes and packages.
+2. Run the [Nuget-Release](https://github.com/STARIONGROUP/COMET-WEB-Community-Edition/actions/workflows/nuget-release.yml) workflow (**Actions → Nuget-Release → Run workflow**) with that version. It checks the version against both csproj files, builds and tests the solution, packs both packages, generates a CycloneDX SBOM for each and attests it, and pushes the packages to nuget.org using [trusted publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing), then tags the commit `common-x.y.z` and creates a draft GitHub release with the release notes, packages and SBOMs.
 3. Review the draft release and publish it.
 
 ### Web application
 
 1. In a pull request, set `<Version>` in `COMETwebapp/COMETwebapp.csproj` and merge it into `development`.
-2. Tag that commit `web-x.y.z` and push the tag. The [Publish Docker Container](https://github.com/STARIONGROUP/COMET-WEB-Community-Edition/actions/workflows/publish-docker-container.yml) workflow builds the image, pushes it to [Docker Hub](https://hub.docker.com/r/stariongroup/comet-web-community-edition) as `web-x.y.z` and `latest`, and redeploys https://comet-web.cdp4.org.
+2. Tag that commit `web-x.y.z` and push the tag. The [Publish Docker Container](https://github.com/STARIONGROUP/COMET-WEB-Community-Edition/actions/workflows/publish-docker-container.yml) workflow builds the image and scans it for vulnerabilities; it stops when the image has a high or critical vulnerability with a fix available. Otherwise it pushes the image, with an SBOM and provenance attestation, to [Docker Hub](https://hub.docker.com/r/stariongroup/comet-web-community-edition) as `web-x.y.z` and `latest`, attaches the scan report to the `web-x.y.z` GitHub release (creating it as a draft if it does not exist yet), and redeploys https://comet-web.cdp4.org.
 
 ```
 $ git tag -a web-x.y.z -m "Release web-x.y.z"

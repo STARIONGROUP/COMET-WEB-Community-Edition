@@ -1,0 +1,81 @@
+name: Container Image Scan
+
+# Scans the released images on Docker Hub (latest and the newest web-x.y.z) for vulnerabilities, so CVEs
+# published after a release are found. Results go to code scanning, one category per image; the run fails
+# when an image has a HIGH or CRITICAL vulnerability that has a fixed version available, which means a new
+# release (or base image update, see docker-base-image-update.yml) is needed.
+
+on:
+  schedule:
+    - cron: '0 7 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: stariongroup/comet-web-community-edition
+
+jobs:
+  tags:
+    name: Find the released images
+    runs-on: ubuntu-latest
+    outputs:
+      tags: ${{ steps.tags.outputs.tags }}
+    steps:
+      - name: Find the newest web-x.y.z tag on Docker Hub
+        id: tags
+        run: |
+          set -euo pipefail
+          newest=$(curl -fsSL --proto '=https' --tlsv1.2 \
+              "https://hub.docker.com/v2/repositories/$IMAGE/tags?page_size=100&name=web-" \
+            | jq -r '.results[].name' \
+            | grep -E '^web-[0-9]+\.[0-9]+\.[0-9]+$' \
+            | sort -V \
+            | tail -n 1)
+          if [ -z "$newest" ]; then
+            echo "::error::no web-x.y.z tag found for $IMAGE on Docker Hub"
+            exit 1
+          fi
+          echo "Scanning latest and $newest"
+          echo "tags=$(jq -cn --arg newest "$newest" '["latest", $newest]')" >> "$GITHUB_OUTPUT"
+
+  scan:
+    name: Scan ${{ matrix.tag }}
+    needs: tags
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write # upload the scan results to code scanning
+    strategy:
+      fail-fast: false
+      matrix:
+        tag: ${{ fromJSON(needs.tags.outputs.tags) }}
+    steps:
+      - name: Scan image (report)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}:${{ matrix.tag }}
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          limit-severities-for-sarif: true
+          format: sarif
+          output: trivy-results.sarif
+
+      - name: Upload scan results to code scanning
+        if: always() && hashFiles('trivy-results.sarif') != ''
+        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        with:
+          sarif_file: trivy-results.sarif
+          category: container-image-${{ matrix.tag }}
+
+      - name: Scan image (fail on fixable HIGH/CRITICAL)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_SKIP_DB_UPDATE: true # downloaded by the report scan above
+        with:
+          image-ref: ${{ env.IMAGE }}:${{ matrix.tag }}
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          format: table
