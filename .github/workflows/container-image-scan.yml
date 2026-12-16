@@ -1,0 +1,109 @@
+name: Container Image Scan
+
+# Scans the released images on Docker Hub (latest and the newest web-x.y.z) for vulnerabilities, so CVEs
+# published after a release are found. The run fails when an image has a HIGH or CRITICAL vulnerability that
+# has a fixed version available, which means a new release (or base image update, see
+# docker-base-image-update.yml) is needed.
+#
+# Results go to code scanning under two fixed categories, container-image-newest-release and
+# container-image-latest, so an alert closes once the next release no longer has the vulnerability (a
+# category named after the version would be left with open alerts after each release). latest is normally
+# the same image as the newest web-x.y.z: it is then scanned once, and an empty result is uploaded for the
+# latest category so its alerts from an earlier, different image are closed.
+
+on:
+  schedule:
+    - cron: '0 7 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: stariongroup/comet-web-community-edition
+
+jobs:
+  images:
+    name: Find the released images
+    runs-on: ubuntu-latest
+    outputs:
+      images: ${{ steps.images.outputs.images }}
+    steps:
+      - name: Find the newest web-x.y.z tag and compare it with latest
+        id: images
+        run: |
+          set -euo pipefail
+          hub="https://hub.docker.com/v2/repositories/$IMAGE/tags"
+          newest=$(curl -fsSL --proto '=https' --tlsv1.2 "$hub?page_size=100&name=web-" \
+            | jq -r '.results[].name' \
+            | grep -E '^web-[0-9]+\.[0-9]+\.[0-9]+$' \
+            | sort -V \
+            | tail -n 1)
+          if [ -z "$newest" ]; then
+            echo "::error::no web-x.y.z tag found for $IMAGE on Docker Hub"
+            exit 1
+          fi
+          newest_digest=$(curl -fsSL --proto '=https' --tlsv1.2 "$hub/$newest" | jq -r '.digest')
+          latest_digest=$(curl -fsSL --proto '=https' --tlsv1.2 "$hub/latest" | jq -r '.digest')
+          same=$([ "$newest_digest" = "$latest_digest" ] && echo true || echo false)
+          echo "newest release: $newest ($newest_digest), latest: $latest_digest, same image: $same"
+          images=$(jq -cn --arg newest "$newest" --argjson same "$same" \
+            '[{category: "newest-release", tag: $newest, scan: true},
+              {category: "latest", tag: "latest", scan: ($same | not)}]')
+          echo "images=$images" >> "$GITHUB_OUTPUT"
+
+  scan:
+    name: Scan ${{ matrix.image.tag }} (${{ matrix.image.category }})
+    needs: images
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write # upload the scan results to code scanning
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ${{ fromJSON(needs.images.outputs.images) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Scan image (report)
+        if: matrix.image.scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}:${{ matrix.image.tag }}
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          limit-severities-for-sarif: true
+          format: sarif
+          output: trivy-results.sarif
+
+      # latest is the same image as the newest release, scanned in the other job: an empty result closes the
+      # alerts left in this category by an earlier, different latest image
+      - name: Write empty scan result
+        if: ${{ !matrix.image.scan }}
+        run: |
+          jq -n '{
+            version: "2.1.0",
+            "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+            runs: [{tool: {driver: {name: "Trivy", rules: []}}, results: []}]
+          }' > trivy-results.sarif
+
+      - name: Upload scan results to code scanning
+        if: always() && hashFiles('trivy-results.sarif') != ''
+        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+        with:
+          sarif_file: trivy-results.sarif
+          category: container-image-${{ matrix.image.category }}
+
+      - name: Scan image (fail on fixable HIGH/CRITICAL)
+        if: matrix.image.scan
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        env:
+          TRIVY_SKIP_DB_UPDATE: true # downloaded by the report scan above
+        with:
+          image-ref: ${{ env.IMAGE }}:${{ matrix.image.tag }}
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+          format: table

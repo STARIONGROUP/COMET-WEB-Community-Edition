@@ -1,26 +1,102 @@
 name: Publish Docker Container
 
+# On a pull request and on a push to development the image is built and scanned for vulnerabilities; it is
+# not pushed. The push to development keeps the code scanning results of the default branch up to date, so a
+# pull request only reports the vulnerabilities it adds.
+# On a web-x.y.z tag the image is built and scanned, and pushed to Docker Hub only when the scan passes, with
+# an SBOM and provenance attestation attached. The workflow then creates the GitHub release of the tag as a
+# draft, with the scan report attached; releases are not created by hand.
+
 on:
   push:
+    branches:
+      - development
     tags:
       - 'web-*'
   pull_request:
     branches: [ "**" ]
 
+env:
+  IMAGE: stariongroup/comet-web-community-edition
+  SCAN_TAG: comet-web-community-edition:scan
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # create the GitHub release of a web-x.y.z tag
+      security-events: write # upload the scan results to code scanning
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-     
+
+    # The release of a web-x.y.z tag is created by this workflow after the image is published. A release that
+    # already exists was created by hand (gh release create also creates the tag), so nothing is published.
+    - name: Check that the release was not created by hand
+      if: github.ref_type == 'tag'
+      env:
+        GH_TOKEN: ${{ github.token }}
+        TAG: ${{ github.ref_name }}
+      run: |
+        if gh release view "$TAG" > /dev/null 2>&1; then
+          echo "::error::A GitHub release for $TAG already exists. Releases are created by this workflow: delete the release, keep the tag, and re-run this workflow."
+          exit 1
+        fi
+
     - name: Set up Docker Buildx
       uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      
+
     - name: Docker meta
       id: meta
       uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
       with:
-        images: stariongroup/comet-web-community-edition
+        images: ${{ env.IMAGE }}
+
+    # Built into the local Docker daemon so it can be scanned before anything is pushed. Attestations
+    # cannot be loaded into the daemon; they are added by the push below, which reuses this build's cache.
+    - name: Build Docker image for scanning
+      uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+      with:
+          context: .
+          file: ./COMETwebapp/Dockerfile
+          load: true
+          push: false
+          provenance: false
+          tags: ${{ env.SCAN_TAG }}
+          secrets: |
+            "DEVEXPRESS_NUGET_KEY=${{ secrets.DEVEXPRESS_NUGET_KEY }}"
+            "PACKAGE_TOKEN=${{ secrets.PACKAGE_TOKEN }}"
+
+    # All HIGH and CRITICAL findings, fixable or not, go to code scanning; this step does not fail the job.
+    - name: Scan image (report)
+      uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+      with:
+        image-ref: ${{ env.SCAN_TAG }}
+        scanners: vuln
+        severity: HIGH,CRITICAL
+        limit-severities-for-sarif: true
+        format: sarif
+        output: trivy-results.sarif
+
+    # Pull requests from forks get a read-only token and cannot upload to code scanning
+    - name: Upload scan results to code scanning
+      if: always() && hashFiles('trivy-results.sarif') != '' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+      uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066 # v4.39.3
+      with:
+        sarif_file: trivy-results.sarif
+        category: container-image
+
+    # The gate: fail on HIGH or CRITICAL vulnerabilities that have a fixed version available
+    - name: Scan image (fail on fixable HIGH/CRITICAL)
+      uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+      env:
+        TRIVY_SKIP_DB_UPDATE: true # downloaded by the report scan above
+      with:
+        image-ref: ${{ env.SCAN_TAG }}
+        scanners: vuln
+        severity: HIGH,CRITICAL
+        ignore-unfixed: true
+        exit-code: '1'
+        format: table
 
     - name: Login to Docker Hub
       if: github.ref_type == 'tag'
@@ -30,20 +106,60 @@ jobs:
         password: ${{ secrets.DOCKERHUB_PASSWORD }}
 
     - name: Build and push Docker image
+      if: github.ref_type == 'tag'
       uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
       with:
           context: .
           file: ./COMETwebapp/Dockerfile
-          push: ${{ github.event_name != 'pull_request' }}
+          push: true
           provenance: mode=max
+          sbom: true
           tags: ${{ steps.meta.outputs.tags }}
           secrets: |
             "DEVEXPRESS_NUGET_KEY=${{ secrets.DEVEXPRESS_NUGET_KEY }}"
             "PACKAGE_TOKEN=${{ secrets.PACKAGE_TOKEN }}"
 
+    # Directly after the push, so a failure in the release steps below does not keep the published image
+    # from being deployed
     - name: Invoke deployment hook
       if: github.ref_type == 'tag'
       uses: distributhor/workflow-webhook@2381f0e9c7b6bf061fb1405bd0804b8706116369 # v3.0.8
       env:
         webhook_url: ${{ secrets.WEBHOOK_URL }}
         webhook_secret: ${{ secrets.WEBHOOK_SECRET }}
+
+    # The complete report (all severities) of the released image, for consumers of the release
+    - name: Write scan report for the release
+      if: github.ref_type == 'tag'
+      uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+      env:
+        TRIVY_SKIP_DB_UPDATE: true
+      with:
+        image-ref: ${{ env.SCAN_TAG }}
+        scanners: vuln
+        format: table
+        output: trivy-report-${{ github.ref_name }}.txt
+
+    # A draft release with the notes GitHub generates from the pull requests merged since the previous
+    # web-x.y.z tag, and the scan report; a maintainer reviews the notes and publishes it.
+    - name: Create draft GitHub release
+      if: github.ref_type == 'tag'
+      env:
+        GH_TOKEN: ${{ github.token }}
+        TAG: ${{ github.ref_name }}
+      run: |
+        set -euo pipefail
+        previous=$(git ls-remote --tags --refs origin 'web-*' \
+          | sed 's#.*refs/tags/##' \
+          | grep -E '^web-[0-9]+\.[0-9]+\.[0-9]+$' \
+          | sort -V \
+          | awk -v tag="$TAG" '$0 == tag { print prev; exit } { prev = $0 }')
+        notes_start=()
+        if [ -n "$previous" ]; then
+          notes_start=(--notes-start-tag "$previous")
+        fi
+        gh release create "$TAG" "trivy-report-$TAG.txt" \
+          --draft \
+          --verify-tag \
+          --title "WEB Application - Version ${TAG#web-}" \
+          --generate-notes "${notes_start[@]}"

@@ -34,13 +34,15 @@ There is **no committed `nuget.config`** — feeds are configured per-environmen
 
 ## CI Quality Gates
 
-PRs are gated by five workflows in `.github/workflows/`: `CodeQuality.yml` (SonarQube), `codeql.yml`, `semgrep.yml`, `nuget-reference-check.yml`, and `publish-docker-container.yml` (triggers on `web-*` tags). Style violations are caught here, not by `dotnet build` — there is no `.editorconfig` in the repo.
+PRs are gated by these workflows in `.github/workflows/`: `CodeQuality.yml` (SonarQube), `codeql.yml`, `semgrep.yml`, `nuget-reference-check.yml`, `end-to-end-tests.yml`, and `publish-docker-container.yml` (builds the image and fails on fixable HIGH/CRITICAL vulnerabilities found by Trivy; also runs on pushes to `development` to keep the default branch's code scanning results current; pushes only on `web-*` tags). Style violations are caught here, not by `dotnet build` — there is no `.editorconfig` in the repo.
+
+**NuGetAudit:** `Directory.Build.props` makes `dotnet restore` fail on high and critical vulnerabilities (NU1903/NU1904) in any package, transitive included — locally too. Fix one by overriding the transitive package in the "override transitive vulnerable dependency" ItemGroup of the project that brings it in, with its version in `Directory.Packages.props`. See `SECURITY.md` for how vulnerabilities are handled.
 
 ## Release Process
 
 Both releases run in CI; see "Releasing" in `README.md`.
 - **NuGet** (`CDP4.WEB.Common`, `CDP4.WEB.Common.Test`): the manually triggered `nuget-release.yml` workflow, given a version that must equal `<Version>` in both csproj files. It pushes with nuget.org trusted publishing (OIDC, `NUGET_USER` secret), tags `common-x.y.z` and creates a draft GitHub release from `PackageReleaseNotes`.
-- **Web application container**: pushing a `web-x.y.z` tag runs `publish-docker-container.yml`. Never push a `web-*` tag for a NuGet release; it publishes and deploys the container.
+- **Web application container**: pushing a `web-x.y.z` tag runs `publish-docker-container.yml`, which also creates the draft GitHub release. Never push a `web-*` tag for a NuGet release; it publishes and deploys the container. Never create a `web-*` GitHub release by hand (or with `gh release create`): the workflow refuses to publish when the release already exists.
 
 ## Solution Structure
 

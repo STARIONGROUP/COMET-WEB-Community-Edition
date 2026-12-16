@@ -1,0 +1,16 @@
+<Project>
+
+    <!--
+        NuGetAudit: dotnet restore checks every package, direct and transitive, against the GitHub Advisory Database.
+        High (NU1903) and critical (NU1904) vulnerabilities fail the restore, locally as well as in CI; low (NU1901)
+        and moderate (NU1902) ones are reported as warnings. To fix one, override the vulnerable transitive package
+        in the "override transitive vulnerable dependency" ItemGroup of the project that brings it in.
+    -->
+    <PropertyGroup>
+        <NuGetAudit>true</NuGetAudit>
+        <NuGetAuditMode>all</NuGetAuditMode>
+        <NuGetAuditLevel>low</NuGetAuditLevel>
+        <WarningsAsErrors>$(WarningsAsErrors);NU1903;NU1904</WarningsAsErrors>
+    </PropertyGroup>
+
+</Project>
