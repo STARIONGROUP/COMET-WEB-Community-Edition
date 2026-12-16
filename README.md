@@ -66,7 +66,7 @@ Both release paths run on GitHub Actions; nothing needs to be built or pushed fr
    ```
 3. Review the draft release, edit the notes and publish it. Releases are immutable: check the attached files first, because nothing can be added, changed or removed after publishing.
 
-Do not create the GitHub release yourself, and do not create the tag with `gh release create` or in the GitHub release form: the workflow then stops before publishing anything. To recover, delete the release (keep the tag) and re-run the workflow.
+Do not create the GitHub release yourself, and do not create the tag with `gh release create` or in the GitHub release form: the workflow then stops before publishing anything. If that release is still a draft, delete it (keep the tag) and re-run the workflow. A published release cannot be recovered, because releases are immutable and its tag name cannot be reused: release the next patch version instead.
 
 ## Web Application Build and Deploy using Podman - Manual
 
