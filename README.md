@@ -58,12 +58,15 @@ Both release paths run on GitHub Actions; nothing needs to be built or pushed fr
 ### Web application
 
 1. In a pull request, set `<Version>` in `COMETwebapp/COMETwebapp.csproj` and merge it into `development`.
-2. Tag that commit `web-x.y.z` and push the tag. The [Publish Docker Container](https://github.com/STARIONGROUP/COMET-WEB-Community-Edition/actions/workflows/publish-docker-container.yml) workflow builds the image and scans it for vulnerabilities; it stops when the image has a high or critical vulnerability with a fix available. Otherwise it pushes the image, with an SBOM and provenance attestation, to [Docker Hub](https://hub.docker.com/r/stariongroup/comet-web-community-edition) as `web-x.y.z` and `latest`, attaches the scan report to the `web-x.y.z` GitHub release (creating it as a draft if it does not exist yet), and redeploys https://comet-web.cdp4.org.
+2. Tag that commit `web-x.y.z` and push the tag. The [Publish Docker Container](https://github.com/STARIONGROUP/COMET-WEB-Community-Edition/actions/workflows/publish-docker-container.yml) workflow builds the image and scans it for vulnerabilities; it stops when the image has a high or critical vulnerability with a fix available. Otherwise it pushes the image, with an SBOM and provenance attestation, to [Docker Hub](https://hub.docker.com/r/stariongroup/comet-web-community-edition) as `web-x.y.z` and `latest`, redeploys https://comet-web.cdp4.org, and creates a draft `web-x.y.z` GitHub release with notes generated from the pull requests merged since the previous `web-x.y.z` tag and the scan report attached.
 
-```
-$ git tag -a web-x.y.z -m "Release web-x.y.z"
-$ git push origin web-x.y.z
-```
+   ```
+   $ git tag -a web-x.y.z -m "Release web-x.y.z"
+   $ git push origin web-x.y.z
+   ```
+3. Review the draft release, edit the notes and publish it.
+
+Do not create the GitHub release yourself, and do not create the tag with `gh release create` or in the GitHub release form: the workflow then stops before publishing anything. To recover, delete the release (keep the tag) and re-run the workflow.
 
 ## Web Application Build and Deploy using Podman - Manual
 

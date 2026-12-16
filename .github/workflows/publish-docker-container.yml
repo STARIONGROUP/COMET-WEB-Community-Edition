@@ -1,11 +1,16 @@
 name: Publish Docker Container
 
-# On a pull request the image is built and scanned for vulnerabilities; it is not pushed.
-# On a web-x.y.z tag the image is built and scanned, and pushed to Docker Hub only when the scan passes,
-# with an SBOM and provenance attestation attached. The scan report is attached to the GitHub release.
+# On a pull request and on a push to development the image is built and scanned for vulnerabilities; it is
+# not pushed. The push to development keeps the code scanning results of the default branch up to date, so a
+# pull request only reports the vulnerabilities it adds.
+# On a web-x.y.z tag the image is built and scanned, and pushed to Docker Hub only when the scan passes, with
+# an SBOM and provenance attestation attached. The workflow then creates the GitHub release of the tag as a
+# draft, with the scan report attached; releases are not created by hand.
 
 on:
   push:
+    branches:
+      - development
     tags:
       - 'web-*'
   pull_request:
@@ -19,10 +24,23 @@ jobs:
   build:
     runs-on: ubuntu-latest
     permissions:
-      contents: write # attach the scan report to the GitHub release of a web-x.y.z tag
+      contents: write # create the GitHub release of a web-x.y.z tag
       security-events: write # upload the scan results to code scanning
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+    # The release of a web-x.y.z tag is created by this workflow after the image is published. A release that
+    # already exists was created by hand (gh release create also creates the tag), so nothing is published.
+    - name: Check that the release was not created by hand
+      if: github.ref_type == 'tag'
+      env:
+        GH_TOKEN: ${{ github.token }}
+        TAG: ${{ github.ref_name }}
+      run: |
+        if gh release view "$TAG" > /dev/null 2>&1; then
+          echo "::error::A GitHub release for $TAG already exists. Releases are created by this workflow: delete the release, keep the tag, and re-run this workflow."
+          exit 1
+        fi
 
     - name: Set up Docker Buildx
       uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -101,6 +119,15 @@ jobs:
             "DEVEXPRESS_NUGET_KEY=${{ secrets.DEVEXPRESS_NUGET_KEY }}"
             "PACKAGE_TOKEN=${{ secrets.PACKAGE_TOKEN }}"
 
+    # Directly after the push, so a failure in the release steps below does not keep the published image
+    # from being deployed
+    - name: Invoke deployment hook
+      if: github.ref_type == 'tag'
+      uses: distributhor/workflow-webhook@2381f0e9c7b6bf061fb1405bd0804b8706116369 # v3.0.8
+      env:
+        webhook_url: ${{ secrets.WEBHOOK_URL }}
+        webhook_secret: ${{ secrets.WEBHOOK_SECRET }}
+
     # The complete report (all severities) of the released image, for consumers of the release
     - name: Write scan report for the release
       if: github.ref_type == 'tag'
@@ -113,23 +140,26 @@ jobs:
         format: table
         output: trivy-report-${{ github.ref_name }}.txt
 
-    # Uploads to the release of this tag; creates it as a draft when it does not exist yet, to be
-    # completed and published by a maintainer.
-    - name: Attach scan report to the GitHub release
+    # A draft release with the notes GitHub generates from the pull requests merged since the previous
+    # web-x.y.z tag, and the scan report; a maintainer reviews the notes and publishes it.
+    - name: Create draft GitHub release
       if: github.ref_type == 'tag'
       env:
         GH_TOKEN: ${{ github.token }}
         TAG: ${{ github.ref_name }}
       run: |
         set -euo pipefail
-        if ! gh release view "$TAG" > /dev/null 2>&1; then
-          gh release create "$TAG" --draft --verify-tag --title "WEB Application - Version ${TAG#web-}" --notes ""
+        previous=$(git ls-remote --tags --refs origin 'web-*' \
+          | sed 's#.*refs/tags/##' \
+          | grep -E '^web-[0-9]+\.[0-9]+\.[0-9]+$' \
+          | sort -V \
+          | awk -v tag="$TAG" '$0 == tag { print prev; exit } { prev = $0 }')
+        notes_start=()
+        if [ -n "$previous" ]; then
+          notes_start=(--notes-start-tag "$previous")
         fi
-        gh release upload "$TAG" "trivy-report-$TAG.txt" --clobber
-
-    - name: Invoke deployment hook
-      if: github.ref_type == 'tag'
-      uses: distributhor/workflow-webhook@2381f0e9c7b6bf061fb1405bd0804b8706116369 # v3.0.8
-      env:
-        webhook_url: ${{ secrets.WEBHOOK_URL }}
-        webhook_secret: ${{ secrets.WEBHOOK_SECRET }}
+        gh release create "$TAG" "trivy-report-$TAG.txt" \
+          --draft \
+          --verify-tag \
+          --title "WEB Application - Version ${TAG#web-}" \
+          --generate-notes "${notes_start[@]}"
