@@ -27,7 +27,7 @@ We acknowledge the report in the advisory, keep you informed while we fix it, an
 
 Each release can be checked for known vulnerabilities:
 
-- **Container image**: every image pushed to Docker Hub has an SBOM and a provenance attestation attached (`docker buildx imagetools inspect stariongroup/comet-web-community-edition:web-x.y.z --format '{{ json .SBOM }}'`). The `web-x.y.z` GitHub release has the same SBOM as a file (`sbom-web-x.y.z.spdx.json`, SPDX), to download without Docker tools, and the vulnerability scan report of the image (`trivy-report-web-x.y.z.txt`). Released images are scanned again every week, and the results are listed under **Security → Code scanning**.
+- **Container image**: every image pushed to Docker Hub and to the GitHub Container Registry (`ghcr.io/stariongroup/comet-web-community-edition`) has an SBOM and a provenance attestation attached (`docker buildx imagetools inspect stariongroup/comet-web-community-edition:web-x.y.z --format '{{ json .SBOM }}'`); both registries hold the same image. The `web-x.y.z` GitHub release has the same SBOM as a file (`sbom-web-x.y.z.spdx.json`, SPDX), to download without Docker tools, and the vulnerability scan report of the image (`trivy-report-web-x.y.z.txt`). Released images are scanned again every week, and the results are listed under **Security → Code scanning**.
 - **NuGet packages**: the `common-x.y.z` GitHub release has a CycloneDX SBOM (`<package>.<version>.cdx.json`) for each package, and a signed attestation binding the package to it. nuget.org adds its repository signature to a package, which changes the file, so verify the `.nupkg` attached to the GitHub release:
 
   ```
