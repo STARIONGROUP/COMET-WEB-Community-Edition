@@ -208,7 +208,23 @@ namespace COMET.Web.Common.Services.SessionManagement
         /// <returns>An asynchronous operation with a <see cref="Result" /> that contains the iteration, if succeeded</returns>
         public async Task<Result<Iteration>> ReadIteration(IterationSetup iterationSetup, DomainOfExpertise domain)
         {
-            var result = await this.OpenIteration(iterationSetup, domain);
+            Result<Iteration> result;
+
+            try
+            {
+                result = await this.OpenIteration(iterationSetup, domain);
+            }
+            catch (IOException exception)
+            {
+                this.logger.LogError(exception, "Iteration {Iid} could not be read", iterationSetup?.IterationIid);
+
+                if (this.IsReadOnly)
+                {
+                    this.Session.Dal.InitializeDalCredentials(this.Session.Credentials);
+                }
+
+                return Result.Fail("The iteration could not be read. See the log for details.");
+            }
 
             if (result.IsSuccess)
             {

@@ -119,8 +119,8 @@ namespace COMETwebapp.ViewModels.Components.Common.OpenTab
         /// Opens the <see cref="EngineeringModel" /> based on the selected field
         /// </summary>
         /// <param name="panel">The <see cref="TabPanelInformation" /> for which the new tab will be opened</param>
-        /// <returns>A <see cref="Task" /></returns>
-        public async Task OpenTab(TabPanelInformation panel)
+        /// <returns>A <see cref="Task" /> with the <see cref="Result" /> of opening it</returns>
+        public async Task<Result> OpenTab(TabPanelInformation panel)
         {
             Result<Iteration> result;
             var isIteration = this.SelectedApplication?.ThingTypeOfInterest == typeof(Iteration);
@@ -128,7 +128,7 @@ namespace COMETwebapp.ViewModels.Components.Common.OpenTab
             if (this.SelectedApplication?.ThingTypeOfInterest is null)
             {
                 this.tabsViewModel.CreateNewTab(this.SelectedApplication, Guid.Empty, panel);
-                return;
+                return Result.Ok();
             }
 
             // When opening a tab for an engineering model, we need to select the active iteration setup if it exists.
@@ -157,16 +157,15 @@ namespace COMETwebapp.ViewModels.Components.Common.OpenTab
                 result = Result.Ok(this.SelectedEngineeringModelIteration);
             }
 
-            this.cacheService.AddOrUpdateBrowserSessionSetting(BrowserSessionSettingKey.LastUsedIterationData, this.SelectedIterationSetup);
-            
-            this.cacheService.AddOrUpdateBrowserSessionSetting(BrowserSessionSettingKey.LastUsedDomainOfExpertise, this.SelectedDomainOfExpertise);
-
-            this.cacheService.AddOrUpdateBrowserSessionSetting(BrowserSessionSettingKey.LastUsedEngineeringModel, this.SelectedEngineeringModel);
-
             if (result.IsSuccess)
             {
+                this.cacheService.AddOrUpdateBrowserSessionSetting(BrowserSessionSettingKey.LastUsedIterationData, this.SelectedIterationSetup);
+                this.cacheService.AddOrUpdateBrowserSessionSetting(BrowserSessionSettingKey.LastUsedDomainOfExpertise, this.SelectedDomainOfExpertise);
+                this.cacheService.AddOrUpdateBrowserSessionSetting(BrowserSessionSettingKey.LastUsedEngineeringModel, this.SelectedEngineeringModel);
                 this.tabsViewModel.CreateNewTab(this.SelectedApplication, isIteration ? this.SelectedEngineeringModelIteration.Iid : this.SelectedEngineeringModel.EngineeringModelIid, panel);
             }
+
+            return result.ToResult();
         }
 
         /// <summary>
