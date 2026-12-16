@@ -504,13 +504,19 @@ namespace COMET.Web.Common.Extensions
             var changes = new Dictionary<int, ValueArray<string>>();
             var subscribedParameterValueSet = valueSet.SubscribedValueSet;
 
-            if (subscribedParameterValueSet.Revisions.Count == 0 || !subscribedParameterValueSet.Revisions.Keys.Any(x => x >= valueSet.RevisionNumber))
+            if (subscribedParameterValueSet.Revisions.Count == 0 || subscribedParameterValueSet.RevisionNumber <= valueSet.RevisionNumber)
             {
                 changes.Add(subscribedParameterValueSet.RevisionNumber, subscribedParameterValueSet.Published);
                 return changes;
             }
 
-            var currentRevisionNumber = subscribedParameterValueSet.Revisions.Keys.Where(x => x >= valueSet.RevisionNumber).Min();
+            // The value at subscription time is the latest known revision at or before the subscription,
+            // otherwise the oldest known revision
+            var revisionsUntilSubscription = subscribedParameterValueSet.Revisions.Keys.Where(x => x <= valueSet.RevisionNumber).ToList();
+
+            var currentRevisionNumber = revisionsUntilSubscription.Count > 0
+                ? revisionsUntilSubscription.Max()
+                : subscribedParameterValueSet.Revisions.Keys.Min();
             var currentValueSet = ((ParameterValueSetBase)subscribedParameterValueSet.Revisions[currentRevisionNumber]).Published;
 
             changes.Add(currentRevisionNumber, currentValueSet);
