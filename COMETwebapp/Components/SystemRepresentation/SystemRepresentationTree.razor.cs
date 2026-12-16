@@ -89,7 +89,8 @@ namespace COMETwebapp.Components.SystemRepresentation
             this.Disposables.Add(this.WhenAnyValue(
                     x => x.ViewModel.RootViewModel,
                     x => x.ViewModel.SelectedFilter,
-                    x => x.ViewModel.SearchText)
+                    x => x.ViewModel.SearchText,
+                    x => x.ViewModel.ShowOnlyOwned)
                 .Subscribe(_ => this.InvokeAsync(this.StateHasChanged)));
 
             this.Disposables.Add(this.WhenAnyValue(

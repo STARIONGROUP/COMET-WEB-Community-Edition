@@ -223,6 +223,26 @@ namespace COMETwebapp.ViewModels.Components.Shared
         }
 
         /// <summary>
+        /// Gets the children of this <see cref="BaseNodeViewModel{T}" /> that render something: drawn themselves or holding a
+        /// drawn descendant. A child that renders nothing must not be handed to a <c>Virtualize</c>, whose zero-height items make
+        /// it resize its spacers without end, which flickers the tree.
+        /// </summary>
+        /// <returns>the rendered children of the baseNode</returns>
+        public List<T> GetRenderedChildren()
+        {
+            return [.. this.Children.Where(x => x.IsDrawnOrHasDrawnDescendant())];
+        }
+
+        /// <summary>
+        /// Gets whether this <see cref="BaseNodeViewModel{T}" /> or one of its descendants is drawn.
+        /// </summary>
+        /// <returns>true if this node or a descendant is drawn, false otherwise</returns>
+        public bool IsDrawnOrHasDrawnDescendant()
+        {
+            return this.IsDrawn || this.Children.Exists(x => x.IsDrawnOrHasDrawnDescendant());
+        }
+
+        /// <summary>
         /// Gets if this method is the first child.
         /// </summary>
         /// <returns>true if it's the first child, or last and the parent only contains this baseNode, false otherwise.</returns>

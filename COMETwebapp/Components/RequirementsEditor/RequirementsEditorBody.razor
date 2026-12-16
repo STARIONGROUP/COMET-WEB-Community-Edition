@@ -152,6 +152,13 @@ Copyright (c) 2023-2026 Starion Group S.A.
                         </div>
 
                         <div class="req-view-section">
+                            <span class="req-toolbar-label">Filter</span>
+                            <DxCheckBox @bind-Checked="@this.ViewModel.IsOwnedRequirements"
+                                        CheckType="CheckType.Switch"
+                                        data-testid="only-owned-requirements-toggle">Only Requirements owned by @(this.ViewModel.CurrentDomain?.Name ?? "my") domain</DxCheckBox>
+                        </div>
+
+                        <div class="req-view-section">
                             <span class="req-toolbar-label">Show</span>
                             <DxCheckBox Checked="@(!this.ViewModel.TreeUsesShortName)"
                                         CheckedChanged="@((bool value) => this.ViewModel.TreeUsesShortName = !value)"

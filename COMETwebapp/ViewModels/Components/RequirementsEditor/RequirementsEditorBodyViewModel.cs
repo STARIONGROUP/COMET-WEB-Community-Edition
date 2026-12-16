@@ -126,6 +126,11 @@ namespace COMETwebapp.ViewModels.Components.RequirementsEditor
         private IEnumerable<DomainOfExpertise> selectedOwners = [];
 
         /// <summary>
+        /// Backing field for <see cref="IsOwnedRequirements" />
+        /// </summary>
+        private bool isOwnedRequirements;
+
+        /// <summary>
         /// Backing field for <see cref="SelectedCategories" />
         /// </summary>
         private IEnumerable<Category> selectedCategories = [];
@@ -407,6 +412,16 @@ namespace COMETwebapp.ViewModels.Components.RequirementsEditor
         }
 
         /// <summary>
+        /// Gets or sets a value indicating whether only the requirements owned by the
+        /// <see cref="SingleIterationApplicationBaseViewModel.CurrentDomain" /> are shown
+        /// </summary>
+        public bool IsOwnedRequirements
+        {
+            get => this.isOwnedRequirements;
+            set => this.RaiseAndSetIfChanged(ref this.isOwnedRequirements, value);
+        }
+
+        /// <summary>
         /// Gets or sets the selected <see cref="Category" /> values; an empty selection means no category filtering.
         /// </summary>
         public IEnumerable<Category> SelectedCategories
@@ -496,7 +511,7 @@ namespace COMETwebapp.ViewModels.Components.RequirementsEditor
         /// <summary>
         /// Gets a value indicating whether any search or filter is currently narrowing the document.
         /// </summary>
-        private bool IsFilterActive => !string.IsNullOrWhiteSpace(this.SearchText) || this.SelectedOwners.Any() || this.SelectedCategories.Any() || this.SelectedAnnotationFilters.Any();
+        private bool IsFilterActive => !string.IsNullOrWhiteSpace(this.SearchText) || this.IsOwnedRequirements || this.SelectedOwners.Any() || this.SelectedCategories.Any() || this.SelectedAnnotationFilters.Any();
 
         /// <summary>
         /// Gets the visible, non-deprecated requirements located directly under the given <paramref name="container" />.
@@ -1126,6 +1141,7 @@ namespace COMETwebapp.ViewModels.Components.RequirementsEditor
         public void NavigateToRequirement(Requirement requirement)
         {
             this.SearchText = null;
+            this.IsOwnedRequirements = false;
             this.SelectedOwners = [];
             this.SelectedCategories = [];
             this.SelectedAnnotationFilters = [];
@@ -1524,6 +1540,11 @@ namespace COMETwebapp.ViewModels.Components.RequirementsEditor
         {
             if (!string.IsNullOrWhiteSpace(this.SearchText)
                 && !requirement.Definition.Any(x => x.Content != null && x.Content.Contains(this.SearchText, StringComparison.OrdinalIgnoreCase)))
+            {
+                return false;
+            }
+
+            if (this.IsOwnedRequirements && (this.CurrentDomain == null || requirement.Owner?.Iid != this.CurrentDomain.Iid))
             {
                 return false;
             }

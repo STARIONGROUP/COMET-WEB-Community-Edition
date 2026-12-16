@@ -25,6 +25,7 @@ namespace COMETwebapp.ViewModels.Components.ModelEditor
     using System.Collections.ObjectModel;
 
     using CDP4Common.EngineeringModelData;
+    using CDP4Common.SiteDirectoryData;
 
     using COMET.Web.Common.Model;
     using COMET.Web.Common.ViewModels.Components.Applications;
@@ -60,5 +61,11 @@ namespace COMETwebapp.ViewModels.Components.ModelEditor
         /// The <see cref="Iteration"/> from which to build the tree
         /// </summary>
         IterationData SelectedIterationData { get; set; }
+
+        /// <summary>
+        /// Gets the <see cref="DomainOfExpertise" /> of the active participant in the <see cref="Iteration" /> this tree shows,
+        /// or <c>null</c> when no <see cref="Iteration" /> is selected
+        /// </summary>
+        DomainOfExpertise CurrentDomain { get; }
     }
 }

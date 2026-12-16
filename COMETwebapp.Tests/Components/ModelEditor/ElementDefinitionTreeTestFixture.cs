@@ -256,6 +256,82 @@ namespace COMETwebapp.Tests.Components.ModelEditor
                 "With ShowName off, the node must fall back to the ElementBase ShortName instead of the row's full name.");
         }
 
+        /// <summary>
+        /// Verifies that <see cref="ElementDefinitionTree.ShowOnlyOwned" /> hides the definitions and usages owned by another
+        /// domain, keeps a definition holding an owned usage, and still applies the search term on top of it
+        /// </summary>
+        [Test]
+        public void VerifyShowOnlyOwned()
+        {
+            var ownDomain = new DomainOfExpertise { Iid = Guid.NewGuid(), Name = "System", ShortName = "SYS" };
+            var otherDomain = new DomainOfExpertise { Iid = Guid.NewGuid(), Name = "Aerodynamics", ShortName = "AER" };
+            var ownedDefinition = new ElementDefinition { Iid = Guid.NewGuid(), Name = "OwnedDefinition", ShortName = "OD", Owner = ownDomain };
+            var otherDefinition = new ElementDefinition { Iid = Guid.NewGuid(), Name = "OtherDefinition", ShortName = "XD", Owner = otherDomain };
+            var parentDefinition = new ElementDefinition { Iid = Guid.NewGuid(), Name = "ParentDefinition", ShortName = "PD", Owner = otherDomain };
+            parentDefinition.ContainedElement.Add(new ElementUsage { Iid = Guid.NewGuid(), Name = "OwnedUsage", ShortName = "OU", Owner = ownDomain, ElementDefinition = ownedDefinition });
+            parentDefinition.ContainedElement.Add(new ElementUsage { Iid = Guid.NewGuid(), Name = "OtherUsage", ShortName = "XU", Owner = otherDomain, ElementDefinition = otherDefinition });
+            _ = new Iteration { Iid = Guid.NewGuid(), Element = { parentDefinition, ownedDefinition, otherDefinition } };
+
+            elementDefinitionTreeViewModel.Setup(x => x.Rows).Returns([new ElementDefinitionTreeRowViewModel(parentDefinition), new ElementDefinitionTreeRowViewModel(ownedDefinition), new ElementDefinitionTreeRowViewModel(otherDefinition)]);
+            elementDefinitionTreeViewModel.Setup(x => x.CurrentDomain).Returns(ownDomain);
+
+            // the search highlight splits a node name over several elements, so the text content of the nodes is compared
+            string NodeTexts() => string.Join("|", renderedComponent.FindAll("[data-testid=element-node]").Select(x => x.TextContent));
+
+            renderedComponent = context.Render<ElementDefinitionTree>(parameters => parameters.Add(p => p.ShowOnlyOwned, true));
+            renderedComponent.InvokeAsync(() => renderedComponent.FindComponent<DxTreeView>().Instance.ExpandAll());
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(NodeTexts(), Does.Contain("OwnedDefinition"), "an owned definition is shown");
+                Assert.That(NodeTexts(), Does.Contain("OwnedUsage"), "an owned usage is shown");
+                Assert.That(NodeTexts(), Does.Contain("ParentDefinition"), "the definition holding an owned usage is kept");
+                Assert.That(NodeTexts(), Does.Not.Contain("OtherDefinition"), "a definition owned by another domain is hidden");
+                Assert.That(NodeTexts(), Does.Not.Contain("OtherUsage"), "a usage owned by another domain is hidden");
+            });
+
+            renderedComponent.Instance.SearchTerm = "Usage";
+            renderedComponent.Render();
+            renderedComponent.InvokeAsync(() => renderedComponent.FindComponent<DxTreeView>().Instance.ExpandAll());
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(NodeTexts(), Does.Contain("OwnedUsage"), "an owned usage matching the search is shown");
+                Assert.That(NodeTexts(), Does.Not.Contain("OwnedDefinition"), "an owned definition not matching the search is hidden");
+                Assert.That(NodeTexts(), Does.Not.Contain("OtherUsage"), "a usage matching the search but owned by another domain is hidden");
+            });
+
+            renderedComponent = context.Render<ElementDefinitionTree>();
+            renderedComponent.InvokeAsync(() => renderedComponent.FindComponent<DxTreeView>().Instance.ExpandAll());
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(NodeTexts(), Does.Contain("OtherDefinition"), "without the filter every definition is shown");
+                Assert.That(NodeTexts(), Does.Contain("OtherUsage"), "without the filter every usage is shown");
+            });
+
+            renderedComponent.Instance.SearchTerm = "Usage";
+            renderedComponent.Render();
+            renderedComponent.Render(parameters => parameters.Add(p => p.ShowOnlyOwned, true));
+            renderedComponent.InvokeAsync(() => renderedComponent.FindComponent<DxTreeView>().Instance.ExpandAll());
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(NodeTexts(), Does.Contain("OwnedUsage"), "switching the filter on while searching keeps the owned match");
+                Assert.That(NodeTexts(), Does.Not.Contain("OtherUsage"), "switching the filter on while searching hides the match of another domain");
+            });
+
+            elementDefinitionTreeViewModel.Setup(x => x.CurrentDomain).Returns(otherDomain);
+            renderedComponent.Render();
+            renderedComponent.InvokeAsync(() => renderedComponent.FindComponent<DxTreeView>().Instance.ExpandAll());
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(NodeTexts(), Does.Contain("OtherUsage"), "after a domain switch the elements of the new domain are owned");
+                Assert.That(NodeTexts(), Does.Not.Contain("OwnedUsage"), "after a domain switch the elements of the previous domain are hidden");
+            });
+        }
+
         [Test]
         public void VerifyDragIsNotAllowed()
         {

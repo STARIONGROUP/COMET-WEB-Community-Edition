@@ -217,6 +217,18 @@ namespace COMETwebapp.Tests.ViewModels.Components.ModelEditor
         }
 
         [Test]
+        public void VerifyCurrentDomain()
+        {
+            this.sessionService.Setup(x => x.GetDomainOfExpertise(this.iteration)).Returns(this.domain);
+
+            Assert.That(this.viewModel.CurrentDomain, Is.Null, "without an iteration there is no current domain");
+
+            this.viewModel.Iteration = this.iteration;
+
+            Assert.That(this.viewModel.CurrentDomain, Is.EqualTo(this.domain), "the domain is the one of the iteration this tree shows");
+        }
+
+        [Test]
         public void VerifyUpdatedElement()
         {
             this.viewModel.Iteration = this.iteration;

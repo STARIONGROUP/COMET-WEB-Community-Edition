@@ -138,6 +138,12 @@ namespace COMETwebapp.ViewModels.Components.RequirementsEditor
         IEnumerable<DomainOfExpertise> SelectedOwners { get; set; }
 
         /// <summary>
+        /// Gets or sets a value indicating whether only the requirements owned by the current
+        /// <see cref="DomainOfExpertise" /> are shown
+        /// </summary>
+        bool IsOwnedRequirements { get; set; }
+
+        /// <summary>
         /// Gets or sets the selected <see cref="Category" /> values; an empty selection means no category filtering.
         /// </summary>
         IEnumerable<Category> SelectedCategories { get; set; }

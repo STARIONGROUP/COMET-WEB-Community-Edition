@@ -286,6 +286,64 @@ namespace COMETwebapp.Tests.ViewModels.Components.SystemRepresentation
         }
 
         /// <summary>
+        /// Verifies that <see cref="SystemRepresentationTreeViewModel.ShowOnlyOwned" /> hides the nodes not owned by
+        /// the <see cref="SystemRepresentationTreeViewModel.CurrentDomain" />, keeps the ancestors of an owned node,
+        /// combines with the search text and survives a tree rebuild.
+        /// </summary>
+        [Test]
+        public void VerifyShowOnlyOwned()
+        {
+            var systemDomain = new DomainOfExpertise { Iid = Guid.NewGuid(), Name = "System", ShortName = "SYS" };
+            var aeroDomain = new DomainOfExpertise { Iid = Guid.NewGuid(), Name = "Aerodynamics", ShortName = "AER" };
+            var option = new Option { Iid = Guid.NewGuid(), Name = "Default", ShortName = "DEF" };
+
+            var rootDefinition = new ElementDefinition { Iid = Guid.NewGuid(), Name = "Satellite", ShortName = "SAT", Owner = aeroDomain };
+            var antennaDefinition = new ElementDefinition { Iid = Guid.NewGuid(), Name = "Antenna", ShortName = "ANT", Owner = systemDomain };
+            var thrusterDefinition = new ElementDefinition { Iid = Guid.NewGuid(), Name = "Thruster", ShortName = "THR", Owner = aeroDomain };
+            var ownedUsage = new ElementUsage { Iid = Guid.NewGuid(), Name = "Antenna", ShortName = "ANT", Owner = systemDomain, ElementDefinition = antennaDefinition };
+            var otherUsage = new ElementUsage { Iid = Guid.NewGuid(), Name = "Thruster", ShortName = "THR", Owner = aeroDomain, ElementDefinition = thrusterDefinition };
+            rootDefinition.ContainedElement.Add(ownedUsage);
+            rootDefinition.ContainedElement.Add(otherUsage);
+
+            using var viewModel = new SystemRepresentationTreeViewModel();
+            viewModel.CreateTree([rootDefinition, antennaDefinition, thrusterDefinition], option, []);
+
+            Assert.That(viewModel.ShowOnlyOwned, Is.False, "the filter is off by default");
+
+            viewModel.CurrentDomain = systemDomain;
+            viewModel.ShowOnlyOwned = true;
+
+            var nodes = viewModel.RootViewModel.GetFlatListOfDescendants(true);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(nodes.Single(n => n.Thing.Iid == ownedUsage.Iid).IsDrawn, Is.True, "an owned node is shown");
+                Assert.That(nodes.Single(n => n.Thing.Iid == otherUsage.Iid).IsDrawn, Is.False, "a node owned by another domain is hidden");
+                Assert.That(viewModel.RootViewModel.IsDrawn, Is.True, "the ancestor of an owned node is kept");
+                Assert.That(viewModel.RootViewModel.IsExpanded, Is.True, "the ancestor of an owned node is expanded");
+            });
+
+            viewModel.SearchText = "Thruster";
+
+            Assert.That(nodes.All(n => !n.IsDrawn), Is.True, "the search and the owned filter must both match");
+
+            viewModel.SearchText = string.Empty;
+            viewModel.CreateTree([rootDefinition, antennaDefinition, thrusterDefinition], option, []);
+
+            Assert.That(viewModel.RootViewModel.GetFlatListOfDescendants(true).Single(n => n.Thing.Iid == otherUsage.Iid).IsDrawn, Is.False,
+                "a rebuilt tree keeps the owned filter applied");
+
+            viewModel.SetNodeExpansion(viewModel.RootViewModel, false);
+            viewModel.CreateTree([rootDefinition, antennaDefinition, thrusterDefinition], option, []);
+
+            Assert.That(viewModel.RootViewModel.IsExpanded, Is.False, "a rebuild does not re-expand a branch the user collapsed");
+
+            viewModel.ShowOnlyOwned = false;
+
+            Assert.That(viewModel.RootViewModel.GetFlatListOfDescendants(true).All(n => n.IsDrawn), Is.True, "turning the filter off shows every node");
+        }
+
+        /// <summary>
         /// Verifies that updating or removing an element that is not currently in the tree (e.g. one filtered
         /// out by the selected Option) is tolerated silently — it must never throw, since it runs inside the
         /// session End-Update notification where an exception fails the whole write.

@@ -54,13 +54,14 @@
 </div>
 <div id="@this.ScrollAreaId" class="@this.ScrollableAreaCssClass" style="overflow:auto;">
     <DxTreeView @ref="this.TreeView" Data="@this.ViewModel.Rows"
-                FilterString="@this.SearchTerm"
+                FilterString="@this.GetTreeFilterString()"
+                CustomFilter="@this.treeCustomFilter"
                 FilterMinLength="1"
                 CssClass="sticky-scrollable-column"
                 SelectionChanged="args => {this.SelectionChanged.InvokeAsync(args.NodeInfo?.DataItem as ElementBaseTreeRowViewModel); }"
                 AllowSelectNodes="true"
                 SizeMode="SizeMode.Small" 
-                FilterMode="NavigationFilterMode.EntireBranch"
+                FilterMode="@(this.ShowOnlyOwned ? NavigationFilterMode.ParentBranch : NavigationFilterMode.EntireBranch)"
                 AnimationType="LayoutAnimationType.None">
         <NodeTextTemplate>
             @{

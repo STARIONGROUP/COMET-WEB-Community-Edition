@@ -407,6 +407,19 @@ namespace COMETwebapp.Tests.ViewModels.Components.SystemRepresentation
         }
         
         [Test]
+        public void VerifyApplyFiltersHandsTheCurrentDomainToTheProductTree()
+        {
+            var option = new Option { Iid = Guid.NewGuid(), Name = "Option 1", ShortName = "OPT1" };
+            this.iteration.Option.Add(option);
+            this.iteration.DefaultOption = option;
+
+            this.viewModel.CurrentThing = this.iteration;
+
+            Assert.That(() => this.viewModel.ProductTreeViewModel.CurrentDomain, Is.EqualTo(this.currentDomain).After(2000, 25),
+                "the product tree needs the current domain to apply the owned filter");
+        }
+
+        [Test]
         public void VerifyRefreshProductTreeUpdatesRootNodeOnTopElementRename()
         {
             var option = new Option { Iid = Guid.NewGuid(), Name = "Option 1", ShortName = "OPT1" };

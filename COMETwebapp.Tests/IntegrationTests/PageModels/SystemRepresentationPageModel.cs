@@ -64,6 +64,12 @@ namespace COMETwebapp.Tests.IntegrationTests.PageModels
         public ILocator ViewMenuButton => this.ProductTree.Locator("[id^='systemTreeViewMenuButton']");
 
         /// <summary>
+        /// Gets the "Only elements owned by … domain" toggle, which lives inside the <see cref="ViewMenuButton" /> dropdown
+        /// (open the cog before interacting with it).
+        /// </summary>
+        public ILocator OnlyOwnedNodesToggle => this.Page.Locator("[data-testid=only-owned-nodes-toggle]");
+
+        /// <summary>
         /// Gets the option filter selector.
         /// </summary>
         public ILocator OptionSelector => this.Page.Locator("#option-filter");

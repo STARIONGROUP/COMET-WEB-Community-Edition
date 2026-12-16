@@ -23,6 +23,7 @@
 namespace COMETwebapp.ViewModels.Components.SystemRepresentation
 {
     using CDP4Common.EngineeringModelData;
+    using CDP4Common.SiteDirectoryData;
 
     using COMETwebapp.Enumerations;
     using COMETwebapp.Extensions;
@@ -48,6 +49,16 @@ namespace COMETwebapp.ViewModels.Components.SystemRepresentation
         private SystemNodeViewModel dragOverNode;
 
         /// <summary>
+        /// Backing field for <see cref="ShowOnlyOwned" />.
+        /// </summary>
+        private bool showOnlyOwned;
+
+        /// <summary>
+        /// Backing field for <see cref="CurrentDomain" />.
+        /// </summary>
+        private DomainOfExpertise currentDomain;
+
+        /// <summary>
         /// Iids of the element nodes the user has expanded. Persisted on the (per-tab) tree view model so the
         /// product tree keeps its expansion state across tree rebuilds (e.g. an option/domain-change ApplyFilters
         /// or a tab switch); it is discarded only when the tab — and therefore this view model — is disposed.
@@ -63,7 +74,7 @@ namespace COMETwebapp.ViewModels.Components.SystemRepresentation
             this.TreeFilters = enumValues.ToList();
             this.SelectedFilter = TreeFilter.ShowFullTree;
 
-            this.Disposables.Add(this.WhenAnyValue(x => x.SearchText).Subscribe(_ => this.OnSearchFilterChange()));
+            this.Disposables.Add(this.WhenAnyValue(x => x.SearchText, x => x.ShowOnlyOwned, x => x.CurrentDomain).Subscribe(_ => this.OnSearchFilterChange()));
             this.Disposables.Add(this.WhenAnyValue(x => x.SelectedFilter).Subscribe(_ => this.OnFilterChanged()));
         }
 
@@ -71,6 +82,25 @@ namespace COMETwebapp.ViewModels.Components.SystemRepresentation
         /// The <see cref="EventCallback" /> to call on baseNode selection
         /// </summary>
         public EventCallback<SystemNodeViewModel> OnClick { get; set; }
+
+        /// <summary>
+        /// Gets or sets a value indicating whether only the nodes owned by the <see cref="CurrentDomain" /> are shown,
+        /// together with their ancestors.
+        /// </summary>
+        public bool ShowOnlyOwned
+        {
+            get => this.showOnlyOwned;
+            set => this.RaiseAndSetIfChanged(ref this.showOnlyOwned, value);
+        }
+
+        /// <summary>
+        /// Gets or sets the <see cref="DomainOfExpertise" /> of the active participant, used by <see cref="ShowOnlyOwned" />.
+        /// </summary>
+        public DomainOfExpertise CurrentDomain
+        {
+            get => this.currentDomain;
+            set => this.RaiseAndSetIfChanged(ref this.currentDomain, value);
+        }
 
         /// <summary>
         /// Gets or sets the <see cref="SystemNodeViewModel" /> currently being dragged, or <c>null</c> when
@@ -220,6 +250,10 @@ namespace COMETwebapp.ViewModels.Components.SystemRepresentation
             this.ApplyPersistedExpansion(this.RootViewModel);
             this.CreateTreeRecursively(topElement, this.RootViewModel, null, selectedOption, selectedActualFiniteStates);
             this.RootViewModel.OrderAllDescendantsByShortName();
+
+            // a rebuilt tree starts fully drawn, so the active search and owned filter are applied again, without expanding the
+            // branches the user collapsed
+            this.ApplySearchFilter(this.RootViewModel, this.SearchText, false);
             return this.RootViewModel;
         }
 
@@ -303,11 +337,12 @@ namespace COMETwebapp.ViewModels.Components.SystemRepresentation
         }
 
         /// <summary>
-        /// Applies the current <see cref="COMETwebapp.ViewModels.Components.Shared.ProductTreeViewModel{T}.SearchText" /> as a
-        /// visibility filter across the tree. Each node's <see cref="COMETwebapp.ViewModels.Components.Shared.BaseNodeViewModel{T}.IsDrawn" />
-        /// is set to <c>true</c> when the node itself — or any of its descendants — matches the search term
-        /// (case-insensitive, against both Name and ShortName). Ancestor branches whose descendants match are
-        /// auto-expanded so matched nodes are immediately visible.
+        /// Applies the current <see cref="COMETwebapp.ViewModels.Components.Shared.ProductTreeViewModel{T}.SearchText" /> and
+        /// <see cref="ShowOnlyOwned" /> as a visibility filter across the tree. Each node's
+        /// <see cref="COMETwebapp.ViewModels.Components.Shared.BaseNodeViewModel{T}.IsDrawn" /> is set to <c>true</c> when the
+        /// node itself, or any of its descendants, matches the search term (case-insensitive, against both Name and
+        /// ShortName) and, when <see cref="ShowOnlyOwned" /> is set, is owned by the <see cref="CurrentDomain" />. Ancestor
+        /// branches whose descendants match are auto-expanded so matched nodes are immediately visible.
         /// </summary>
         public override void OnSearchFilterChange()
         {
@@ -316,7 +351,7 @@ namespace COMETwebapp.ViewModels.Components.SystemRepresentation
                 return;
             }
 
-            this.ApplySearchFilter(this.RootViewModel, this.SearchText);
+            this.ApplySearchFilter(this.RootViewModel, this.SearchText, true);
         }
 
         /// <summary>
@@ -325,24 +360,31 @@ namespace COMETwebapp.ViewModels.Components.SystemRepresentation
         /// </summary>
         /// <param name="node">The <see cref="SystemNodeViewModel" /> to evaluate.</param>
         /// <param name="term">The search term from <see cref="COMETwebapp.ViewModels.Components.Shared.ProductTreeViewModel{T}.SearchText" />.</param>
+        /// <param name="expandMatches">
+        /// Whether the ancestors of a match are expanded; <c>false</c> on a tree rebuild, so a branch the user collapsed stays
+        /// collapsed.
+        /// </param>
         /// <returns>
         /// <c>true</c> when <paramref name="node" /> itself or at least one of its descendants matches
         /// <paramref name="term" />.
         /// </returns>
-        private bool ApplySearchFilter(SystemNodeViewModel node, string term)
+        private bool ApplySearchFilter(SystemNodeViewModel node, string term, bool expandMatches)
         {
             var hasTerm = !string.IsNullOrWhiteSpace(term);
-            var self = !hasTerm || NodeMatches(node, term);
+
+            var self = (!hasTerm || NodeMatches(node, term))
+                       && (!this.ShowOnlyOwned || (node.Thing is ElementBase elementBase && this.CurrentDomain != null && elementBase.Owner?.Iid == this.CurrentDomain.Iid));
+
             var anyChild = false;
 
             foreach (var child in node.GetChildren())
             {
-                anyChild |= this.ApplySearchFilter(child, term);
+                anyChild |= this.ApplySearchFilter(child, term, expandMatches);
             }
 
             node.IsDrawn = self || anyChild;
 
-            if (hasTerm && anyChild)
+            if (expandMatches && (hasTerm || this.ShowOnlyOwned) && anyChild)
             {
                 node.IsExpanded = true;
             }
