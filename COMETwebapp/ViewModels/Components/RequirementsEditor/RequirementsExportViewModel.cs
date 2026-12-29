@@ -22,6 +22,7 @@
 
 namespace COMETwebapp.ViewModels.Components.RequirementsEditor
 {
+    using CDP4Common.CommonData;
     using CDP4Common.EngineeringModelData;
     using CDP4Common.SiteDirectoryData;
 
@@ -33,6 +34,9 @@ namespace COMETwebapp.ViewModels.Components.RequirementsEditor
     using COMETwebapp.Services.RequirementsEditor;
     using COMETwebapp.Services.ShowHideDeprecatedThingsService;
     using COMETwebapp.Utilities;
+    using COMETwebapp.Utilities.VandV;
+
+    using System.Reactive.Linq;
 
     using Microsoft.Extensions.Logging;
 
@@ -88,6 +92,8 @@ namespace COMETwebapp.ViewModels.Components.RequirementsEditor
             this.exportService = exportService;
             this.showHideDeprecatedThingsService = showHideDeprecatedThingsService;
             this.logger = logger;
+
+            this.Disposables.Add(this.WhenAnyValue(x => x.IsVisible).Where(x => x).Subscribe(_ => this.DropWhatIsNoLongerExportable()));
         }
 
         /// <summary>
@@ -113,6 +119,7 @@ namespace COMETwebapp.ViewModels.Components.RequirementsEditor
                 ? []
                 : this.currentIteration.RequirementsSpecification
                     .Where(x => this.showHideDeprecatedThingsService.ShowDeprecatedThings || !x.IsDeprecated)
+                    .Where(this.IsShown)
                     .OrderBy(x => x.ShortName);
 
         /// <summary>
@@ -139,6 +146,7 @@ namespace COMETwebapp.ViewModels.Components.RequirementsEditor
             try
             {
                 var configuration = this.ExportConfiguration;
+                this.DropWhatIsNoLongerExportable();
 
                 var specifications = configuration.SelectedSpecifications.Count == 0
                     ? this.AvailableSpecifications.ToList()
@@ -160,6 +168,29 @@ namespace COMETwebapp.ViewModels.Components.RequirementsEditor
         }
 
         /// <summary>
+        /// Drops a specification, value column, relationship category or language picked while it was still offered (for
+        /// example while V&amp;V was included), so the dialog shows and the export uses only what can be exported. Runs when
+        /// the dialog opens and again on export.
+        /// </summary>
+        private void DropWhatIsNoLongerExportable()
+        {
+            if (this.currentIteration == null)
+            {
+                return;
+            }
+
+            var configuration = this.ExportConfiguration;
+            configuration.SelectedSpecifications = configuration.SelectedSpecifications.Intersect(this.AvailableSpecifications).ToList();
+            configuration.SelectedParameterTypes = configuration.SelectedParameterTypes.Intersect(this.GetExportableParameterTypes()).ToList();
+            configuration.SelectedRelationshipCategories = configuration.SelectedRelationshipCategories.Intersect(this.GetExportableRelationshipCategories()).ToList();
+
+            if (configuration.DefinitionLanguageCode != null && !this.GetExportableDefinitionLanguages().Contains(configuration.DefinitionLanguageCode))
+            {
+                configuration.DefinitionLanguageCode = null;
+            }
+        }
+
+        /// <summary>
         /// Gets the distinct <see cref="ParameterType" />s used by the simple parameter values of every specification's
         /// requirements, offered as export column choices; ordered by short name.
         /// </summary>
@@ -168,6 +199,7 @@ namespace COMETwebapp.ViewModels.Components.RequirementsEditor
         {
             return this.AvailableSpecifications
                 .SelectMany(specification => specification.Requirement)
+                .Where(this.IsShown)
                 .SelectMany(requirement => requirement.ParameterValue)
                 .Select(value => value.ParameterType)
                 .DistinctBy(parameterType => parameterType.Iid)
@@ -184,6 +216,7 @@ namespace COMETwebapp.ViewModels.Components.RequirementsEditor
         {
             return this.AvailableSpecifications
                 .SelectMany(specification => specification.Requirement)
+                .Where(this.IsShown)
                 .SelectMany(requirement => requirement.Definition)
                 .Select(definition => definition.LanguageCode)
                 .Where(languageCode => !string.IsNullOrWhiteSpace(languageCode))
@@ -205,6 +238,7 @@ namespace COMETwebapp.ViewModels.Components.RequirementsEditor
             }
 
             return this.currentIteration.Relationship
+                .Where(this.IsShown)
                 .SelectMany(relationship => relationship.Category)
                 .DistinctBy(category => category.Iid)
                 .OrderBy(category => category.Name)
@@ -222,7 +256,18 @@ namespace COMETwebapp.ViewModels.Components.RequirementsEditor
         /// <returns>The relationship details</returns>
         public IReadOnlyList<RequirementRelationshipDetail> GetRelationshipDetails(Requirement requirement)
         {
-            return this.currentIteration == null ? [] : RequirementsTraceabilityHelper.GetRelationshipDetails(requirement, this.currentIteration, this.GetOpenReferenceDataLibraryRules());
+            return this.currentIteration == null ? [] : RequirementsTraceabilityHelper.GetRelationshipDetails(requirement, this.currentIteration, this.GetOpenReferenceDataLibraryRules(), this.IsShown);
+        }
+
+        /// <summary>
+        /// Determines whether the given thing is offered and exported: V&amp;V bookkeeping only when
+        /// <see cref="RequirementsExportConfiguration.IncludeVandV" /> is on.
+        /// </summary>
+        /// <param name="thing">The specification, requirement or relationship.</param>
+        /// <returns>true when the thing is shown.</returns>
+        private bool IsShown(Thing thing)
+        {
+            return this.ExportConfiguration.IncludeVandV || !VandVQueries.IsVandVThing(thing);
         }
 
         /// <summary>
